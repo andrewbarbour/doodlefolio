@@ -209,6 +209,9 @@ data class AppSettings(
     /** Read-only Tasks ContentProvider for other apps on this tablet (Phase 1 H16 / Decision D1). Off by default. */
     val tasksFeedEnabled: Boolean = false,
 
+    /** Finger touches ignored everywhere once the pen is used (Dec 2026, compat/PenOnlyTouch; LCD tablets). Off by default. */
+    val penOnlyTouch: Boolean = false,
+
     // What the sleep screen shows
     val sleepScreenContent: com.boox.day.sleepscreen.SleepScreenContent = com.boox.day.sleepscreen.SleepScreenContent(),
 

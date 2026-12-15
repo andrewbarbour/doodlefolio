@@ -353,6 +353,9 @@ fun PreferencesDialog(
                         // Opt-in read-only tasks feed for other apps (Decision D1, off by default)
                         com.boox.day.share.TasksFeedSetting()
 
+                        // Ignore finger touches: a resting hand can't press buttons or close popups (Dec 2026)
+                        com.boox.day.ui.components.PenOnlySetting()
+
                         // Tasks kept in step with Google Tasks (Oct 2026, tasksync/; builds with task sync only)
                         com.boox.day.ui.components.TaskSyncSetting(
                             Modifier.bringIntoViewRequester(taskSyncInView)

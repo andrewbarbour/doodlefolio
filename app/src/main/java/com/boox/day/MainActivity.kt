@@ -397,14 +397,35 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (!DrawCanvas.dispatchAndroidStylusEvent(event)) return super.dispatchTouchEvent(event)
+        com.boox.day.compat.PenOnlyTouch.noteEvent(event)
+        if (!DrawCanvas.dispatchAndroidStylusEvent(event)) return dispatchWithoutFingers(event)
         if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
             // A palm may already have started a Compose gesture before the pen arrived.
             val cancel = MotionEvent.obtain(event)
-            try { cancel.action = MotionEvent.ACTION_CANCEL; super.dispatchTouchEvent(cancel) }
+            try { cancel.action = MotionEvent.ACTION_CANCEL; dispatchWithoutFingers(cancel) }
             finally { cancel.recycle() }
         }
         return true
+    }
+
+    /** "Pen only" (compat/PenOnlyTouch): finger touches never reach the screen's controls. */
+    private val penOnlyFilter = com.boox.day.compat.PenOnlyTouch.Filter()
+
+    private fun dispatchWithoutFingers(event: MotionEvent): Boolean {
+        val e = penOnlyFilter.filter(event) ?: return true
+        try {
+            return super.dispatchTouchEvent(e)
+        } finally {
+            if (e !== event) e.recycle()
+        }
+    }
+
+    /** Popups get a window manager that keeps fingers out of them while "Pen only" is on. */
+    override fun getSystemService(name: String): Any? {
+        val service = super.getSystemService(name)
+        return if (name == Context.WINDOW_SERVICE && service is android.view.WindowManager) {
+            com.boox.day.compat.PenOnlyTouch.windowManager(service)
+        } else service
     }
 
     override fun onStop() {
@@ -446,6 +467,8 @@ class MainActivity : ComponentActivity() {
         super.onWindowFocusChanged(hasFocus)
         if (com.boox.day.diagnostics.StartReport.on) com.boox.day.diagnostics.StartReport.mark("Window focus: $hasFocus")
         if (!hasFocus) DrawCanvas.cancelAndroidStylusInput()
+        // A dialog took the focus: keep fingers out of it too ("Pen only")
+        if (!hasFocus) window.decorView.post { com.boox.day.compat.PenOnlyTouch.hookDialogs() }
         if (hasFocus) {
             enableFullScreen()
         }

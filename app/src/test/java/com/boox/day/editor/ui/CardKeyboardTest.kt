@@ -1,0 +1,45 @@
+package com.boox.day.editor.ui
+
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class CardKeyboardTest {
+    @Test
+    fun typesAtTheCursor() {
+        val v = typeInto(TextFieldValue("Call Ana", TextRange(4)), " back")
+        assertEquals("Call back Ana", v.text)
+        assertEquals(TextRange(9), v.selection)
+    }
+
+    @Test
+    fun typingReplacesTheSelection() {
+        val v = typeInto(TextFieldValue("Call Ana", TextRange(8, 5)), "Bo")
+        assertEquals("Call Bo", v.text)
+        assertEquals(TextRange(7), v.selection)
+    }
+
+    @Test
+    fun backspaceDeletesBeforeTheCursorOrTheSelection() {
+        assertEquals("Cal Ana", deleteBack(TextFieldValue("Call Ana", TextRange(4))).text)
+        assertEquals("Call ", deleteBack(TextFieldValue("Call Ana", TextRange(5, 8))).text)
+        val start = TextFieldValue("Call", TextRange(0))
+        assertEquals(start, deleteBack(start))
+    }
+
+    @Test
+    fun backspaceTakesAWholeEmoji() {
+        val v = deleteBack(TextFieldValue("ok 😀", TextRange(5)))
+        assertEquals("ok ", v.text)
+        assertEquals(TextRange(3), v.selection)
+    }
+
+    @Test
+    fun oneLineFieldsGetNoNewLinesAndStayWithinTheLimit() {
+        val v = fitTyped(TextFieldValue("ab\ncdef", TextRange(7)), max = 5, singleLine = true)
+        assertEquals("ab cd", v.text)
+        assertEquals(TextRange(5), v.selection)
+        assertEquals("a\nb", fitTyped(TextFieldValue("a\nb"), max = 10, singleLine = false).text)
+    }
+}

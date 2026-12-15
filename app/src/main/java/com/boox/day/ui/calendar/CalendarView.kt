@@ -44,6 +44,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -503,9 +505,21 @@ fun MonthHeaderWithToolbar(
     val settingsButton: @Composable () -> Unit = {
         // Settings button with dropdown menu and badge count
         Box {
-            Box {
+            // Pen only leaves the gear, its menu and what that opens to fingers too (15 Dec 2026)
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                onDispose { com.boox.day.compat.PenOnlyTouch.gearBounds = null }
+            }
+            Box(
+                Modifier.onGloballyPositioned { c ->
+                    val r = c.boundsInWindow()
+                    com.boox.day.compat.PenOnlyTouch.gearBounds = android.graphics.RectF(r.left, r.top, r.right, r.bottom)
+                }
+            ) {
                 IconButton(
-                    onClick = { isSettingsMenuOpen = !isSettingsMenuOpen },
+                    onClick = {
+                        if (!isSettingsMenuOpen) com.boox.day.compat.PenOnlyTouch.startSettings()
+                        isSettingsMenuOpen = !isSettingsMenuOpen
+                    },
                     modifier = Modifier.size(EInkTheme.Global.touchTarget)
                 ) {
                     Icon(

@@ -46,18 +46,48 @@ object PenOnlyTouch {
 
     private fun allowed(tool: Int) = tool != MotionEvent.TOOL_TYPE_FINGER
 
+    // ── Settings stay usable by finger (15 Dec 2026) ──
+    // The gear takes fingers; once it is tapped, every popup and dialog that opens (its menu, the
+    // dialogs the menu opens, theirs) takes fingers too, until all of them have closed.
+
+    /** The gear's area in the main window, or null when it isn't on screen. */
+    @Volatile var gearBounds: android.graphics.RectF? = null
+
+    private var settingsSession = false
+    private val sessionWindows = ArrayList<java.lang.ref.WeakReference<View>>()
+
+    /** The gear was tapped: what opens from here on is part of settings. */
+    fun startSettings() { settingsSession = true }
+
+    private fun settingsOpen() = settingsSession
+
+    private fun sessionWindowShowing(): Boolean {
+        sessionWindows.removeAll { it.get()?.isAttachedToWindow != true }
+        return sessionWindows.isNotEmpty()
+    }
+
+    /** The main window's exemption: a touch on the gear. A touch elsewhere with no settings window left ends the session. */
+    fun mainWindowExempt(e: MotionEvent): Boolean {
+        val gear = gearBounds
+        if (gear != null && gear.contains(e.x, e.y)) return true
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && settingsSession && !sessionWindowShowing()) settingsSession = false
+        return false
+    }
+
     /**
      * Turns one window's touch stream into the same stream without finger pointers. Returns the
      * event itself, a new event (the caller recycles it) or null (nothing to deliver).
      */
-    class Filter {
+    class Filter(private val exempt: (MotionEvent) -> Boolean = { false }) {
         private var delivering = false
         private var downTime = 0L
+        private var passAll = false
 
         fun filter(e: MotionEvent): MotionEvent? {
             noteEvent(e)
             val am = e.actionMasked
-            if (!on) {
+            if (on && (am == MotionEvent.ACTION_DOWN || am == MotionEvent.ACTION_OUTSIDE)) passAll = exempt(e)
+            if (!on || passAll) {
                 when (am) {
                     MotionEvent.ACTION_DOWN -> delivering = true
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> delivering = false
@@ -151,7 +181,8 @@ object PenOnlyTouch {
 
         override fun addView(view: View, params: ViewGroup.LayoutParams) {
             if (view !is AbstractComposeView || frames.containsKey(view)) return base.addView(view, params)
-            val frame = Frame(view.context, view)
+            val frame = Frame(view.context, view, settingsOpen())
+            if (frame.exempt) sessionWindows += java.lang.ref.WeakReference(frame)
             frame.addView(view, FrameLayout.LayoutParams(childSize(params.width), childSize(params.height)))
             frames[view] = frame
             base.addView(frame, params)
@@ -179,8 +210,8 @@ object PenOnlyTouch {
 
     /** A popup's window root: every touch goes to the popup (outside touches too) without fingers. */
     @SuppressLint("ViewConstructor")
-    private class Frame(context: Context, private val content: View) : FrameLayout(context) {
-        private val filter = Filter()
+    private class Frame(context: Context, private val content: View, val exempt: Boolean) : FrameLayout(context) {
+        private val filter = Filter { exempt }
 
         override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
             val e = filter.filter(ev) ?: return true
@@ -206,12 +237,15 @@ object PenOnlyTouch {
         for (root in roots) {
             val window = (root.findViewTreeLifecycleOwner() as? Dialog)?.window ?: continue
             val callback = window.callback ?: continue
-            if (callback !is DialogCallback) window.callback = DialogCallback(callback)
+            if (callback is DialogCallback) continue
+            val exempt = settingsOpen()
+            if (exempt) sessionWindows += java.lang.ref.WeakReference(root)
+            window.callback = DialogCallback(callback, exempt)
         }
     }
 
-    private class DialogCallback(private val base: Window.Callback) : Window.Callback by base {
-        private val filter = Filter()
+    private class DialogCallback(private val base: Window.Callback, exempt: Boolean) : Window.Callback by base {
+        private val filter = Filter { exempt }
 
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
             val e = filter.filter(event) ?: return true

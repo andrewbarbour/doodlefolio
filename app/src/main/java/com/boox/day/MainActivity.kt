@@ -409,7 +409,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /** "Pen only" (compat/PenOnlyTouch): finger touches never reach the screen's controls. */
-    private val penOnlyFilter = com.boox.day.compat.PenOnlyTouch.Filter()
+    private val penOnlyFilter = com.boox.day.compat.PenOnlyTouch.Filter(com.boox.day.compat.PenOnlyTouch::mainWindowExempt)
 
     private fun dispatchWithoutFingers(event: MotionEvent): Boolean {
         val e = penOnlyFilter.filter(event) ?: return true

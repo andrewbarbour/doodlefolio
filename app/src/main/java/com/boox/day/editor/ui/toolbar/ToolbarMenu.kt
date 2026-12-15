@@ -230,7 +230,7 @@ fun ToolbarMenu(
             dayDate = state.dayDate!!,
             currentTaskPageIndex = taskPageInfo?.currentIndex ?: 0,
             canvasHeight = canvasHeight,
-            onExport = { exportScope, format, action ->
+            onExport = { exportScope, format, action, options ->
                 showTaskExportDialog = false
                 onClose()
 
@@ -244,7 +244,8 @@ fun ToolbarMenu(
                         action = action,
                         dayDate = dayDate,
                         currentTaskPageIndex = taskPageIndex,
-                        canvasHeight = canvasHeight
+                        canvasHeight = canvasHeight,
+                        options = options
                     )
 
                     // Show result snackbar for both clipboard and share

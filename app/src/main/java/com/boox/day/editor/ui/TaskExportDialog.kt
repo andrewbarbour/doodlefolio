@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
 import androidx.compose.material.Text
@@ -54,8 +57,17 @@ enum class TaskExportScope {
     CURRENT_PAGE,   // Tasks from the current task page only
     TODAY,          // All tasks for today
     THIS_MONTH,     // All tasks for the current month
-    ALL_TASKS       // All tasks across all dates
+    ALL_TASKS,      // All tasks across all dates
+    SELECTED        // Tasks ticked in the dialog, from the day shown (15 Dec 2026)
 }
+
+/** Export choices beyond scope, format and action (15 Dec 2026). */
+data class TaskExportOptions(
+    /** Add each task's due day, reminder, repeat rule and notes. */
+    val includeDetails: Boolean = false,
+    /** The tasks ticked for [TaskExportScope.SELECTED]. */
+    val selectedIds: Set<String> = emptySet()
+)
 
 /**
  * Export format options for task export.
@@ -94,7 +106,7 @@ fun TaskExportDialog(
     dayDate: String,
     currentTaskPageIndex: Int,
     canvasHeight: Float,
-    onExport: (scope: TaskExportScope, format: TaskExportFormat, action: TaskExportAction) -> Unit,
+    onExport: (scope: TaskExportScope, format: TaskExportFormat, action: TaskExportAction, options: TaskExportOptions) -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -103,6 +115,10 @@ fun TaskExportDialog(
     var selectedScope by remember { mutableStateOf(TaskExportScope.TODAY) }
     var selectedFormat by remember { mutableStateOf(TaskExportFormat.TEXT) }
     var selectedAction by remember { mutableStateOf(TaskExportAction.CLIPBOARD) }
+    var includeDetails by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf(emptySet<String>()) }
+    // The day's tasks to tick for Selected Tasks (id to line), null while loading
+    var pickable by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
 
     // Scope summaries (loaded asynchronously) - null means loading
     var scopeCounts by remember { mutableStateOf<Map<TaskExportScope, Int?>>(
@@ -125,12 +141,14 @@ fun TaskExportDialog(
             val todaySummary = taskRepo.getExportSummaryForDay(today, canvasHeight)
             val monthSummary = taskRepo.getExportSummaryForMonth(monthPrefix, canvasHeight)
             val allSummary = taskRepo.getExportSummaryForAll(canvasHeight)
+            pickable = runCatching { com.boox.day.io.TaskExportService(context).pickableTasks(dayDate, canvasHeight) }.getOrDefault(emptyList())
 
             scopeCounts = mapOf(
                 TaskExportScope.CURRENT_PAGE to currentPage?.taskCount,
                 TaskExportScope.TODAY to todaySummary?.taskCount,
                 TaskExportScope.THIS_MONTH to monthSummary?.taskCount,
-                TaskExportScope.ALL_TASKS to allSummary?.taskCount
+                TaskExportScope.ALL_TASKS to allSummary?.taskCount,
+                TaskExportScope.SELECTED to 0
             )
         }
     }
@@ -156,7 +174,9 @@ fun TaskExportDialog(
                         EInkTheme.ModernDialog.borderColor,
                         RoundedCornerShape(EInkTheme.ModernDialog.cornerRadius)
                     )
-                    .padding(EInkTheme.ModernDialog.padding),
+                    .padding(EInkTheme.ModernDialog.padding)
+                    // The tick list can make it taller than the screen
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(EInkTheme.TaskExport.sectionSpacing)
             ) {
                 // Title
@@ -168,12 +188,27 @@ fun TaskExportDialog(
                 )
 
                 // Section: What to Export (2x2 grid)
-                SectionLabel(stringResource(R.string.export_section_scope))
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Box(Modifier.weight(1f)) { SectionLabel(stringResource(R.string.export_section_scope)) }
+                    // Due day, reminder, repeat and notes under each task (15 Dec 2026)
+                    CheckOption(
+                        label = stringResource(R.string.export_include_details),
+                        checked = includeDetails,
+                        onClick = { includeDetails = !includeDetails }
+                    )
+                }
                 ScopeGrid(
                     selected = selectedScope,
                     onSelect = { selectedScope = it },
-                    counts = scopeCounts
+                    counts = scopeCounts + (TaskExportScope.SELECTED to selectedIds.size)
                 )
+                if (selectedScope == TaskExportScope.SELECTED) {
+                    TaskPicker(
+                        tasks = pickable,
+                        selected = selectedIds,
+                        onToggle = { id -> selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id }
+                    )
+                }
 
                 // Section: Format
                 SectionLabel(stringResource(R.string.export_section_format))
@@ -238,7 +273,7 @@ fun TaskExportDialog(
                 PreviewLine(
                     scope = selectedScope,
                     format = selectedFormat,
-                    taskCount = scopeCounts[selectedScope]
+                    taskCount = if (selectedScope == TaskExportScope.SELECTED) selectedIds.size else scopeCounts[selectedScope]
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -278,7 +313,12 @@ fun TaskExportDialog(
                                 EInkTheme.ModernDialog.PrimaryButton.background,
                                 RoundedCornerShape(EInkTheme.ModernDialog.PrimaryButton.cornerRadius)
                             )
-                            .noRippleClickable { onExport(selectedScope, selectedFormat, selectedAction) },
+                            .noRippleClickable {
+                                // Selected Tasks needs at least one tick (the preview line says so)
+                                if (selectedScope != TaskExportScope.SELECTED || selectedIds.isNotEmpty()) {
+                                    onExport(selectedScope, selectedFormat, selectedAction, TaskExportOptions(includeDetails, selectedIds))
+                                }
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -357,6 +397,14 @@ private fun ScopeGrid(
                 modifier = Modifier.weight(1f)
             )
         }
+        // Row 3: Selected Tasks (tick them below, 15 Dec 2026)
+        ScopeCard(
+            label = stringResource(R.string.export_scope_selected),
+            taskCount = counts[TaskExportScope.SELECTED],
+            selected = selected == TaskExportScope.SELECTED,
+            onClick = { onSelect(TaskExportScope.SELECTED) },
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
@@ -505,13 +553,16 @@ private fun PreviewLine(
         TaskExportScope.TODAY -> stringResource(R.string.export_scope_today)
         TaskExportScope.THIS_MONTH -> stringResource(R.string.export_scope_this_month)
         TaskExportScope.ALL_TASKS -> stringResource(R.string.export_scope_all)
+        TaskExportScope.SELECTED -> stringResource(R.string.export_scope_selected)
     }
     val formatLabel = when (format) {
         TaskExportFormat.TEXT -> stringResource(R.string.export_format_text)
         TaskExportFormat.CSV -> stringResource(R.string.export_format_csv)
     }
 
-    val previewText = if (taskCount != null) {
+    val previewText = if (scope == TaskExportScope.SELECTED && taskCount == 0) {
+        stringResource(R.string.export_select_hint)
+    } else if (taskCount != null) {
         stringResource(R.string.export_preview_template, taskCount, scopeLabel, formatLabel)
     } else {
         stringResource(R.string.export_loading_placeholder)
@@ -534,5 +585,106 @@ private fun PreviewLine(
             fontSize = EInkTheme.TaskExport.previewFontSize,
             color = EInkTheme.TaskExport.previewColor
         )
+    }
+}
+
+/** A small tick box with its label, as one tap target (Include details, 15 Dec 2026). */
+@Composable
+private fun CheckOption(label: String, checked: Boolean, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .heightIn(min = EInkTheme.Global.touchTarget)
+            .noRippleClickable { onClick() }
+            .padding(start = 8.dp)
+    ) {
+        TickBox(checked)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = label,
+            fontSize = EInkTheme.TaskExport.sectionLabelFontSize,
+            fontWeight = if (checked) FontWeight.Bold else FontWeight.Normal,
+            color = EInkTheme.Colors.primary
+        )
+    }
+}
+
+@Composable
+private fun TickBox(checked: Boolean) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(EInkTheme.TaskExport.radioSize)
+            .background(
+                if (checked) EInkTheme.ModernDialog.RadioIndicator.fillColor else EInkTheme.Colors.background,
+                RoundedCornerShape(EInkTheme.ModernDialog.RadioIndicator.cornerRadius)
+            )
+            .border(
+                EInkTheme.TaskExport.radioBorderWidth,
+                EInkTheme.ModernDialog.RadioIndicator.borderColor,
+                RoundedCornerShape(EInkTheme.ModernDialog.RadioIndicator.cornerRadius)
+            )
+    ) {
+        if (checked) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = null,
+                tint = EInkTheme.Colors.background,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+/** The day's tasks with a tick box each, for Selected Tasks (15 Dec 2026). */
+@Composable
+private fun TaskPicker(
+    tasks: List<Pair<String, String>>?,
+    selected: Set<String>,
+    onToggle: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(
+                EInkTheme.TaskExport.scopeCardBorderWidth,
+                EInkTheme.TaskExport.scopeCardBorderColor,
+                RoundedCornerShape(EInkTheme.Global.cornerRadius)
+            )
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        when {
+            tasks == null -> Text(
+                text = stringResource(R.string.export_loading_placeholder),
+                fontSize = EInkTheme.TaskExport.scopeCountFontSize,
+                color = EInkTheme.TaskExport.scopeCountColor,
+                modifier = Modifier.padding(8.dp)
+            )
+            tasks.isEmpty() -> Text(
+                text = stringResource(R.string.export_select_none),
+                fontSize = EInkTheme.TaskExport.scopeCountFontSize,
+                color = EInkTheme.TaskExport.scopeCountColor,
+                modifier = Modifier.padding(8.dp)
+            )
+            else -> tasks.forEach { (id, line) ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = EInkTheme.Global.touchTarget)
+                        .noRippleClickable { onToggle(id) }
+                ) {
+                    TickBox(id in selected)
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = line,
+                        fontSize = EInkTheme.TaskExport.scopeLabelFontSize,
+                        color = EInkTheme.Colors.primary,
+                        maxLines = 2,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
     }
 }

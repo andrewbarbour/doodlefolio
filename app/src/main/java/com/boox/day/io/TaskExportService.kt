@@ -13,6 +13,11 @@ import com.boox.day.data.db.Task
 import com.boox.day.editor.ui.TaskExportAction
 import com.boox.day.editor.ui.TaskExportFormat
 import com.boox.day.editor.ui.TaskExportScope
+import com.boox.day.editor.ui.TaskExportOptions
+import com.boox.day.editor.ui.taskRepeatLabel
+import com.boox.day.data.datastore.GlobalAppSettings
+import com.boox.day.data.db.TaskDueDates
+import java.time.LocalTime
 import com.boox.day.share.HandwrittenRows
 import com.boox.day.diagnostics.Log
 import java.io.File
@@ -35,6 +40,8 @@ class TaskExportService(private val context: Context) {
 
     companion object {
         private const val TAG = "TaskExportService"
+        private val DETAIL_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy")
+        private val DETAIL_TIME: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT)
         private const val CACHE_MAX_AGE_MS = 60 * 60 * 1000L  // 1 hour
     }
 
@@ -67,10 +74,11 @@ class TaskExportService(private val context: Context) {
         action: TaskExportAction,
         dayDate: String,
         currentTaskPageIndex: Int,
-        canvasHeight: Float = 0f
+        canvasHeight: Float = 0f,
+        options: TaskExportOptions = TaskExportOptions()
     ): ExportResult {
         // Get tasks based on scope
-        val tasks = getTasksForScope(scope, dayDate, currentTaskPageIndex)
+        val tasks = getTasksForScope(scope, dayDate, currentTaskPageIndex, options.selectedIds)
 
         // Filter to only tasks with content (including handwriting-only tasks)
         val tasksWithContent = tasksWithContent(tasks, canvasHeight)
@@ -85,8 +93,8 @@ class TaskExportService(private val context: Context) {
 
         // Generate content based on format (pass canvasHeight for handwriting detection)
         val content = when (format) {
-            TaskExportFormat.TEXT -> generateTextFormat(tasksWithContent, scope, canvasHeight)
-            TaskExportFormat.CSV -> generateCsvFormat(tasksWithContent, canvasHeight)
+            TaskExportFormat.TEXT -> generateTextFormat(tasksWithContent, scope, canvasHeight, options.includeDetails, dayDate)
+            TaskExportFormat.CSV -> generateCsvFormat(tasksWithContent, canvasHeight, options.includeDetails)
         }
 
         // Perform action
@@ -113,9 +121,15 @@ class TaskExportService(private val context: Context) {
     private fun getTasksForScope(
         scope: TaskExportScope,
         dayDate: String,
-        currentTaskPageIndex: Int
+        currentTaskPageIndex: Int,
+        selectedIds: Set<String> = emptySet()
     ): List<Task> {
         return when (scope) {
+            // Ticked in the Export window from the day shown (15 Dec 2026)
+            TaskExportScope.SELECTED -> {
+                taskRepository.getTasksForDay(dayDate).filter { it.id in selectedIds }
+                    .sortedWith(compareBy({ it.taskPageIndex }, { it.rowIndex }))
+            }
             TaskExportScope.CURRENT_PAGE -> {
                 taskRepository.getTasksForPage(dayDate, currentTaskPageIndex)
             }
@@ -145,7 +159,10 @@ class TaskExportService(private val context: Context) {
      * ☐ [Handwritten task]
      * ```
      */
-    private fun generateTextFormat(tasks: List<Task>, scope: TaskExportScope, canvasHeight: Float): String {
+    private fun generateTextFormat(
+        tasks: List<Task>, scope: TaskExportScope, canvasHeight: Float,
+        includeDetails: Boolean = false, dayDate: String = LocalDate.now().toString()
+    ): String {
         val sb = StringBuilder()
 
         // Header based on scope
@@ -162,6 +179,10 @@ class TaskExportService(private val context: Context) {
                 "Tasks - $formatted"
             }
             TaskExportScope.ALL_TASKS -> "All Tasks"
+            TaskExportScope.SELECTED -> {
+                val formatted = runCatching { LocalDate.parse(dayDate).format(DateTimeFormatter.ofPattern("MMMM d, yyyy")) }.getOrDefault(dayDate)
+                "Tasks - $formatted"
+            }
         }
 
         sb.appendLine(header)
@@ -185,12 +206,14 @@ class TaskExportService(private val context: Context) {
 
                 for (task in dateTasks) {
                     sb.appendLine(formatTaskAsText(task, canvasHeight))
+                    if (includeDetails) detailLines(task).forEach { sb.appendLine(it) }
                 }
                 sb.appendLine()
             }
         } else {
             for (task in tasks) {
                 sb.appendLine(formatTaskAsText(task, canvasHeight))
+                if (includeDetails) detailLines(task).forEach { sb.appendLine(it) }
             }
         }
 
@@ -217,11 +240,11 @@ class TaskExportService(private val context: Context) {
      *
      * Columns: Date, Page, Row, Completed, Priority, Content
      */
-    private fun generateCsvFormat(tasks: List<Task>, canvasHeight: Float): String {
+    private fun generateCsvFormat(tasks: List<Task>, canvasHeight: Float, includeDetails: Boolean = false): String {
         val sb = StringBuilder()
 
-        // CSV header
-        sb.appendLine("Date,Page,Row,Completed,Priority,Content")
+        // CSV header (Include details adds Due, Reminder, Repeat and Notes, 15 Dec 2026)
+        sb.appendLine("Date,Page,Row,Completed,Priority,Content" + if (includeDetails) ",Due,Reminder,Repeat,Notes" else "")
 
         for (task in tasks) {
             val date = task.dayDate
@@ -231,11 +254,48 @@ class TaskExportService(private val context: Context) {
             val priority = task.priority.ifEmpty { "" }
             val content = escapeCsvField(taskText(task))
 
-            sb.appendLine("$date,$page,$row,$completed,$priority,$content")
+            val details = if (includeDetails) {
+                val d = taskDetails(task)
+                "," + listOf(d.due, d.reminder, d.repeat, d.notes).joinToString(",") { escapeCsvField(it.orEmpty()) }
+            } else ""
+            sb.appendLine("$date,$page,$row,$completed,$priority,$content$details")
         }
 
         return sb.toString().trimEnd()
     }
+
+    /**
+     * The day's tasks with something on them, for ticking under Selected Tasks (15 Dec 2026):
+     * id to the line the export would show.
+     */
+    fun pickableTasks(dayDate: String, canvasHeight: Float): List<Pair<String, String>> =
+        tasksWithContent(taskRepository.getTasksForDay(dayDate), canvasHeight)
+            .sortedWith(compareBy({ it.taskPageIndex }, { it.rowIndex }))
+            // No ☐ / ☑ mark: the list has its own tick boxes; a done task says so instead
+            .map { task ->
+                val priority = if (task.priority.isNotEmpty()) "[${task.priority}] " else ""
+                task.id to (priority + taskText(task) + if (task.isCompleted) " (done)" else "")
+            }
+
+    /** A task's details for Include details: due day, reminder time, repeat rule and notes. */
+    private fun taskDetails(task: Task): TaskExportDetails {
+        val due = TaskDueDates.toLocalDate(task.dueDay)
+        val reminderMinute = task.reminderMinuteOfDay ?: runCatching {
+            GlobalAppSettings.current.let { it.defaultTaskReminderHour * 60 + it.defaultTaskReminderMinute }
+        }.getOrDefault(9 * 60)
+        val day = TaskDueDates.toLocalDate(task.dayDate) ?: LocalDate.now()
+        val repeat = task.templateId?.let { id ->
+            runCatching { taskRepository.getRecurringTemplateById(id) }.getOrNull()?.let { taskRepeatLabel(it, day) }
+        }
+        return TaskExportDetails(
+            due = due?.format(DETAIL_DAY),
+            reminder = if (due != null) LocalTime.of(reminderMinute / 60, reminderMinute % 60).format(DETAIL_TIME) else null,
+            repeat = repeat,
+            notes = task.notes?.trim()?.takeIf { it.isNotEmpty() }
+        )
+    }
+
+    private fun detailLines(task: Task): List<String> = exportDetailLines(taskDetails(task))
 
     /**
      * Escape a CSV field (wrap in quotes if contains comma, quote, or newline).
@@ -368,5 +428,25 @@ class TaskExportService(private val context: Context) {
             // Non-critical, just log
             Log.w(TAG, "Failed to cleanup old exports: ${e.message}")
         }
+    }
+}
+
+/** One task's details for Include details (15 Dec 2026); null leaves a line out. */
+internal data class TaskExportDetails(
+    val due: String? = null,
+    val reminder: String? = null,
+    val repeat: String? = null,
+    val notes: String? = null
+)
+
+/** The detail lines under a task in the Text export, indented; notes keep their own lines. */
+internal fun exportDetailLines(details: TaskExportDetails): List<String> = buildList {
+    details.due?.let { add("    Due: $it") }
+    details.reminder?.let { add("    Reminder: $it") }
+    details.repeat?.let { add("    Repeat: $it") }
+    details.notes?.let { notes ->
+        val lines = notes.lines()
+        add("    Notes: ${lines.first()}")
+        lines.drop(1).forEach { add("           $it") }
     }
 }

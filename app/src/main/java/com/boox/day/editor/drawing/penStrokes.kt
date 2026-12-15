@@ -122,6 +122,15 @@ fun drawMarkerStroke(
     canvas.drawPath(path, copyPaint)
 }
 
+/**
+ * Marker strokes on the canvas as black dots only on a BOOX e-ink screen (Dec 2026). On a colour
+ * LCD (the TCL tablet) the dots looked grey: the stroke kept its colour while drawn, then turned
+ * grey once saved. Elsewhere the marker keeps its own colour, see-through.
+ */
+internal val markerDotsOnScreen: Boolean by lazy {
+    com.boox.day.notifications.NotificationPermissionHelper.isBooxDevice()
+}
+
 // 4x4 ordered-dither thresholds: a pixel is a dot when its value is below the dot count.
 private val MARKER_DOT_ORDER = intArrayOf(0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
 private val markerDotShaders = arrayOfNulls<BitmapShader>(17)

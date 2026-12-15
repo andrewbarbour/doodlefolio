@@ -670,7 +670,7 @@ fun drawOnCanvasFromPage(
                     if (rowIdx in completedRows) completedColor else null
                 } else null
 
-                drawStroke(this, stroke, -page.scroll, override, markerDots = true)
+                drawStroke(this, stroke, -page.scroll, override, markerDots = markerDotsOnScreen)
             }
         } catch (e: Exception) {
             pageDrawingLog.e("PageView.kt: Drawing strokes failed: ${e.message}", e)

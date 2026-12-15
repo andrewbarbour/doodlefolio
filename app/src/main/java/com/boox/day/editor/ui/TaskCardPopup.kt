@@ -32,6 +32,9 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.focus.FocusRequester
@@ -93,7 +96,7 @@ import java.util.Locale
 enum class TaskCardScreen(val title: String) {
     Main(""), Due("Due date"), Reminder("Reminder"), ReminderTime("Reminder time"),
     Repeat("Repeat"), RepeatStart("Repeat starts"), RepeatEnd("Repeat ends"), Subtasks("Subtasks"),
-    List("Task list");
+    List("Task list"), Share("Share task");
 
     /** Where Back goes; null on the main list (Back closes the card). */
     val parent: TaskCardScreen?
@@ -245,6 +248,8 @@ fun TaskCardContent(
     val labelWidth = if (isPalma) EInkTheme.Palma.taskCardLabelWidth else LABEL_WIDTH
 
     val typing = remember(task.id) { CardTyping() }
+    // The notes as last saved from the card, for Share (the card's task row may not have reloaded yet)
+    var notesDraft by remember(task.id, task.notes) { mutableStateOf(task.notes) }
     CompositionLocalProvider(LocalTaskCardLabelWidth provides labelWidth, LocalCardTyping provides typing) {
     // While the card's own keyboard is open, the system keyboard stays shut (the fields keep their cursor)
     InterceptPlatformTextInput(typing.imeBlocker) {
@@ -264,10 +269,12 @@ fun TaskCardContent(
                 val dayLine = "On " + taskDay.format(LONG_DAY) +
                     (data.parentWords?.let { " · subtask of “$it”" } ?: "")
                 val saveTitle = actions.onSaveTitle
+                // Top right: share the task by email (15 Dec 2026)
+                val share: @Composable () -> Unit = { ShareButton { go(TaskCardScreen.Share) } }
                 if (saveTitle != null) {
-                    EditableTitle(task.id, titleText, recognizedText, dayLine, saveTitle, isNew = data.isNew)
+                    EditableTitle(task.id, titleText, recognizedText, dayLine, saveTitle, isNew = data.isNew, action = share)
                 } else {
-                    Header(title = words ?: "Handwritten task", subtitle = dayLine, italic = titleText == null && words != null)
+                    Header(title = words ?: "Handwritten task", subtitle = dayLine, italic = titleText == null && words != null, action = share)
                 }
                 // The card keyboard takes room from the list: show its end (the notes) when it opens
                 val mainScroll = rememberScrollState()
@@ -277,7 +284,9 @@ fun TaskCardContent(
                         mainScroll.scrollTo(mainScroll.maxValue)
                     }
                 }
-                Body(mainScroll) { MainList(data, titleText, defaultReminderMinuteOfDay, today, go, actions) }
+                Body(mainScroll) {
+                    MainList(data, titleText, defaultReminderMinuteOfDay, today, go, actions) { notesDraft = it }
+                }
                 // Its toggle is beside the Notes date button
                 if (actions.onSaveNotes != null && typing.open) CompactKeyboard(typing)
                 Footer3(actions.onDismiss, "Close", actions.onDelete, "Delete", actions.onMove, actions.moveLabel)
@@ -309,6 +318,21 @@ fun TaskCardContent(
                     reason = if (picked == null) "Tap a day first." else "Pick a day on or after the start.")
             }
             TaskCardScreen.List -> data.list?.let { ListScreen(it, subtitle, go, actions) }
+            TaskCardScreen.Share -> {
+                val name = words ?: "Handwritten task"
+                ShareScreen(
+                    taskName = name,
+                    subtitle = subtitle,
+                    typing = typing,
+                    body = { intro ->
+                        taskShareBody(
+                            intro, taskShareDetails(data, name, defaultReminderMinuteOfDay, today),
+                            data.subtasks, notesDraft
+                        )
+                    },
+                    onBack = { go(TaskCardScreen.Main) }
+                )
+            }
             TaskCardScreen.Subtasks -> {
                 Header(screen.title, subtitle)
                 Body {
@@ -338,7 +362,8 @@ private fun MainList(
     defaultReminderMinuteOfDay: Int,
     today: LocalDate,
     go: (TaskCardScreen) -> Unit,
-    actions: TaskCardActions
+    actions: TaskCardActions,
+    onNotesSaved: (String) -> Unit = {}
 ) {
     val task = data.task
     // No Text line (15 Dec 2026): tap the title to edit it, or to convert handwriting to typed text
@@ -371,7 +396,7 @@ private fun MainList(
         else if (list.fixedReason == null && actions.onListChange != null) ValueLine("List", name) { go(TaskCardScreen.List) }
         else InfoLine("List", list.fixedReason?.let { "$name ($it)" } ?: name)
     }
-    actions.onSaveNotes?.let { save -> InlineNotes(task, save) }
+    actions.onSaveNotes?.let { save -> InlineNotes(task) { onNotesSaved(it); save(it) } }
 }
 
 /**
@@ -615,12 +640,16 @@ private val SHORT_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d M
 private val LONG_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())
 
 @Composable
-private fun Header(title: String, subtitle: String, italic: Boolean = false) {
+private fun Header(title: String, subtitle: String, italic: Boolean = false, action: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     Text(
         title, fontSize = EInkTheme.ModernDialog.titleFontSize, fontWeight = FontWeight.Bold,
         fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
-        color = EInkTheme.Colors.primary, maxLines = 3, overflow = TextOverflow.Ellipsis
+        color = EInkTheme.Colors.primary, maxLines = 3, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f)
     )
+    action?.invoke()
+    }
     Spacer(Modifier.height(4.dp))
     Text(subtitle, fontSize = EInkTheme.Typography.bodyMedium, color = EInkTheme.Colors.darkGray, maxLines = 2, overflow = TextOverflow.Ellipsis)
     Spacer(Modifier.height(12.dp))
@@ -636,7 +665,7 @@ private fun Header(title: String, subtitle: String, italic: Boolean = false) {
 @Composable
 private fun EditableTitle(
     taskId: String, titleText: String?, recognizedText: String?, subtitle: String, save: (String) -> Unit,
-    isNew: Boolean = false
+    isNew: Boolean = false, action: (@Composable () -> Unit)? = null
 ) {
     // A new task has no handwriting to keep: leaving its field saves what was typed
     val handwritten = titleText == null && !isNew
@@ -644,6 +673,8 @@ private fun EditableTitle(
     // The words just saved, shown until the card reloads with them
     var shown by remember(taskId, titleText) { mutableStateOf<String?>(null) }
     val title = shown ?: titleText ?: recognizedText
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.weight(1f)) {
     if (!editing) {
         Row(
             Modifier.fillMaxWidth().noRippleClickable { editing = true },
@@ -722,6 +753,9 @@ private fun EditableTitle(
         androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
         // Closing the card mid-edit keeps a typed title's changes (a handwritten one stays as it was)
         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { commit(false) } }
+    }
+    }
+    action?.invoke()
     }
     Spacer(Modifier.height(4.dp))
     Text(subtitle, fontSize = EInkTheme.Typography.bodyMedium, color = EInkTheme.Colors.darkGray, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -1001,3 +1035,147 @@ internal fun stampNotes(
 
 /** Google Tasks keeps at most 8,192 characters of notes. */
 private const val NOTES_MAX = 8192
+
+// ---- Share by email (15 Dec 2026) ----------------------------------------------------------------------
+
+@Composable
+private fun ShareButton(onClick: () -> Unit) {
+    Box(
+        Modifier.size(EInkTheme.Global.touchTarget).noRippleClickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(Icons.Default.Share, contentDescription = "Share task by email", tint = EInkTheme.Colors.primary, modifier = Modifier.size(28.dp))
+    }
+}
+
+/**
+ * Asks for the address and a short introduction, then opens the mail app with the email filled in
+ * (subject "Shared Task: <name>"); the person sends it there. The card keyboard types here too.
+ */
+@Composable
+private fun ColumnScope.ShareScreen(
+    taskName: String,
+    subtitle: String,
+    typing: CardTyping,
+    body: (String) -> String,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    var email by remember { mutableStateOf(TextFieldValue(lastShareEmail, TextRange(lastShareEmail.length))) }
+    var intro by remember { mutableStateOf(TextFieldValue("")) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val emailFocus = remember { FocusRequester() }
+    val introFocus = remember { FocusRequester() }
+    val emailTarget = remember {
+        TypingTarget(
+            edit = { op -> email = fitTyped(op(email), SHARE_EMAIL_MAX, singleLine = true) },
+            focus = { runCatching { emailFocus.requestFocus() } },
+            enter = { runCatching { introFocus.requestFocus() } }
+        )
+    }
+    val introTarget = remember {
+        TypingTarget(
+            edit = { op -> intro = fitTyped(op(intro), SHARE_INTRO_MAX, singleLine = false) },
+            focus = { runCatching { introFocus.requestFocus() } },
+            enter = { intro = fitTyped(typeInto(intro, "\n"), SHARE_INTRO_MAX, singleLine = false) }
+        )
+    }
+    androidx.compose.runtime.DisposableEffect(typing) {
+        typing.fallback = emailTarget
+        onDispose {
+            if (typing.target === emailTarget || typing.target === introTarget) typing.target = null
+            if (typing.fallback === emailTarget) typing.fallback = null
+        }
+    }
+    val recipients = shareRecipients(email.text)
+    val send = {
+        lastShareEmail = email.text.trim()
+        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            putExtra(android.content.Intent.EXTRA_EMAIL, recipients.toTypedArray())
+            putExtra(android.content.Intent.EXTRA_SUBJECT, taskShareSubject(taskName))
+            putExtra(android.content.Intent.EXTRA_TEXT, body(intro.text))
+            // Only email apps, not every app that takes text
+            selector = android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:"))
+            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(intent)
+            onBack()
+        } catch (_: android.content.ActivityNotFoundException) {
+            problem = "No email app is set up on this tablet. Add an account in an email app, such as Gmail, and try again."
+        }
+    }
+
+    Header("Share task", subtitle = taskName, action = { KeyboardToggle(typing) })
+    Body {
+        Spacer(Modifier.height(8.dp))
+        Text("Send to", fontSize = EInkTheme.Typography.bodyLarge, color = EInkTheme.Colors.darkGray)
+        Spacer(Modifier.height(4.dp))
+        OutlinedTextField(
+            value = email,
+            onValueChange = { email = fitTyped(it, SHARE_EMAIL_MAX, singleLine = true); problem = null },
+            singleLine = true,
+            placeholder = { Text("name@example.com", color = EInkTheme.TextField.hintColor) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+            keyboardActions = KeyboardActions(onNext = { runCatching { introFocus.requestFocus() } }),
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = EInkTheme.Typography.bodyLarge),
+            colors = shareFieldColors(),
+            modifier = Modifier.fillMaxWidth().focusRequester(emailFocus).onFocusChanged {
+                if (it.isFocused) typing.target = emailTarget
+            }
+        )
+        Spacer(Modifier.height(12.dp))
+        Text("Introduction", fontSize = EInkTheme.Typography.bodyLarge, color = EInkTheme.Colors.darkGray)
+        Spacer(Modifier.height(4.dp))
+        OutlinedTextField(
+            value = intro,
+            onValueChange = { intro = fitTyped(it, SHARE_INTRO_MAX, singleLine = false) },
+            placeholder = { Text("A short note before the task details", color = EInkTheme.TextField.hintColor) },
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = EInkTheme.Typography.bodyLarge),
+            colors = shareFieldColors(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp).focusRequester(introFocus).onFocusChanged {
+                if (it.isFocused) typing.target = introTarget
+            }
+        )
+        Note("Subject: ${taskShareSubject(taskName)}. The task's details follow your introduction. Your email app opens to send it.")
+        problem?.let { Text(it, fontSize = EInkTheme.Typography.bodyMedium, fontWeight = FontWeight.Bold, color = EInkTheme.Colors.primary) }
+    }
+    if (typing.open) CompactKeyboard(typing)
+    Footer2(onBack, "Back", send, "Send", enabled = recipients.isNotEmpty(),
+        reason = if (email.text.isBlank()) "Enter an email address." else "Check the email address.")
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        runCatching { if (email.text.isBlank()) emailFocus.requestFocus() else introFocus.requestFocus() }
+    }
+}
+
+@Composable
+private fun shareFieldColors() = TextFieldDefaults.outlinedTextFieldColors(
+    textColor = EInkTheme.TextField.textColor,
+    backgroundColor = EInkTheme.ModernDialog.background,
+    cursorColor = EInkTheme.Colors.primary,
+    focusedBorderColor = EInkTheme.TextField.focusedBorderColor,
+    unfocusedBorderColor = EInkTheme.TextField.borderColor
+)
+
+private val SHARE_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.getDefault())
+
+/** The task's details for the email, in the card's order. */
+private fun taskShareDetails(
+    data: TaskCardData, taskName: String, defaultReminderMinuteOfDay: Int, today: LocalDate
+): List<Pair<String, String>> {
+    val task = data.task
+    val day = TaskDueDates.toLocalDate(task.dayDate) ?: today
+    val due = TaskDueDates.toLocalDate(task.dueDay)
+    val overdue = TaskDueDates.isOverdue(task.dueDay, task.isCompleted, today.toString())
+    return buildList {
+        add("Task" to taskName)
+        data.parentWords?.let { add("Subtask of" to it) }
+        add("Day" to day.format(SHARE_DAY))
+        add("Status" to if (task.isCompleted) "Done" else "Not done")
+        add("Priority" to task.priority.ifEmpty { "None" })
+        add("Due" to (due?.let { it.format(SHARE_DAY) + if (overdue) " (overdue)" else "" } ?: "None"))
+        if (due != null) add("Reminder" to formatMinuteOfDay(task.reminderMinuteOfDay ?: defaultReminderMinuteOfDay))
+        add("Repeat" to (data.template?.let { taskRepeatLabel(it, day) } ?: "Off"))
+        data.list?.let { list -> list.lists.firstOrNull { it.first == list.currentId }?.second?.let { add("List" to it) } }
+    }
+}

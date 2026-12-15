@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Offset
 import com.boox.day.editor.DrawCanvas
 import com.boox.day.editor.PageView
 import com.boox.day.editor.drawing.drawImage
+import com.boox.day.editor.drawing.markerDotsOnScreen
 import com.boox.day.editor.drawing.drawStroke
 import com.boox.day.editor.state.EditorState
 import com.boox.day.editor.state.PlacementMode
@@ -145,7 +146,7 @@ fun selectImagesStrokesAndAttachments(
             selectedCanvas,
             it,
             -pageBounds.takeTopLeftCornel().toOffset(),
-            markerDots = true  // Shown on the canvas while it moves
+            markerDots = markerDotsOnScreen  // Shown on the canvas while it moves
         )
     }
     attachmentsToSelect.forEach {

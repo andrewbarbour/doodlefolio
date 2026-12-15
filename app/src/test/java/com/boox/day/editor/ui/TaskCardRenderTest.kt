@@ -102,7 +102,6 @@ abstract class TaskCardRenderBase(private val device: String) {
         val title = typed.typedText
         render("01-main", typedCard, TaskCardScreen.Main, title, null)
         render("02-main-handwritten", handCard, TaskCardScreen.Main, null, handwritten.recognizedText)
-        render("03-text", handCard, TaskCardScreen.Text, null, handwritten.recognizedText)
         render("04-due", typedCard, TaskCardScreen.Due, title, null)
         render("05-due-none", TaskCardData(typed.copy(dueDay = null), null, null, emptyList(), null), TaskCardScreen.Due, title, null)
         render("06-reminder", handCard, TaskCardScreen.Reminder, null, handwritten.recognizedText)

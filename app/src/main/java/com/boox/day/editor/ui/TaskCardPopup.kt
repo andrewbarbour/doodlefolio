@@ -90,7 +90,7 @@ import java.util.Locale
  * old value. E-ink: Popup (no Dialog), no ripples, ≥44 dp targets, buttons per DIALOG_RULEBOOK.
  */
 enum class TaskCardScreen(val title: String) {
-    Main(""), Text("Text"), Due("Due date"), Reminder("Reminder"), ReminderTime("Reminder time"),
+    Main(""), Due("Due date"), Reminder("Reminder"), ReminderTime("Reminder time"),
     Repeat("Repeat"), RepeatStart("Repeat starts"), RepeatEnd("Repeat ends"), Subtasks("Subtasks"),
     List("Task list");
 
@@ -263,30 +263,6 @@ fun TaskCardContent(
                 Body { MainList(data, titleText, defaultReminderMinuteOfDay, today, go, actions) }
                 Footer3(actions.onDismiss, "Close", actions.onDelete, "Delete", actions.onMove, actions.moveLabel)
             }
-            TaskCardScreen.Text -> {
-                Header(screen.title, subtitle)
-                Body {
-                    if (recognizedText != null) {
-                        Note("Read from your handwriting:")
-                        Box(
-                            Modifier.fillMaxWidth()
-                                .border(1.dp, EInkTheme.Colors.borderStrong, RoundedCornerShape(EInkTheme.Global.cornerRadius))
-                                .padding(12.dp)
-                        ) {
-                            Text(recognizedText, fontSize = EInkTheme.Typography.bodyLarge, fontStyle = FontStyle.Italic, color = EInkTheme.Colors.primary)
-                        }
-                        Note("Convert to Text puts these words in as typed text and erases the handwriting. Edit Text lets you correct them first.")
-                    } else {
-                        Note("No words have been read from this handwriting yet. Edit Text lets you type them.")
-                    }
-                }
-                val convert = actions.onConvertToText
-                if (convert != null) {
-                    Footer3({ go(TaskCardScreen.Main) }, "Back", actions.onEditText, "Edit Text", convert, "Convert to Text")
-                } else {
-                    Footer2({ go(TaskCardScreen.Main) }, "Back", actions.onEditText, "Edit Text")
-                }
-            }
             TaskCardScreen.Due -> DueScreen(task, subtitle, today, go, actions)
             TaskCardScreen.Reminder -> ReminderScreen(task, subtitle, defaultReminderMinuteOfDay, go, actions)
             TaskCardScreen.ReminderTime -> ReminderTimeScreen(task, subtitle, go, actions)
@@ -345,10 +321,7 @@ private fun MainList(
     actions: TaskCardActions
 ) {
     val task = data.task
-    // Typed tasks go straight to the typing popup; handwriting gets the Text screen (Convert to Text)
-    ValueLine("Text", if (titleText != null) "Typed" else "Handwritten") {
-        if (titleText != null) actions.onEditText() else go(TaskCardScreen.Text)
-    }
+    // No Text line (15 Dec 2026): tap the title to edit it, or to convert handwriting to typed text
     PriorityLine(task.priority, actions.onPriorityChange)
     val due = TaskDueDates.toLocalDate(task.dueDay)
     val overdue = TaskDueDates.isOverdue(task.dueDay, task.isCompleted, today.toString())

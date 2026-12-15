@@ -6069,7 +6069,10 @@ private fun PersistentCanvasHost(
                         },
                         // Notes (Dec 2026): typed details, synced with Google Tasks' notes by the change watcher
                         onSaveNotes = { notes ->
-                            taskCard = card.copy(task = cardTask.copy(notes = notes.takeIf { it.isNotBlank() }))
+                            // The card may already be closed (notes also save as it closes): only update it if still open
+                            taskCard?.takeIf { it.task.id == cardTask.id }?.let { open ->
+                                taskCard = open.copy(task = open.task.copy(notes = notes.takeIf { it.isNotBlank() }))
+                            }
                             scope.launch(Dispatchers.IO) {
                                 appRepository.taskRepository.setTaskNotes(cardTask.id, notes)
                             }

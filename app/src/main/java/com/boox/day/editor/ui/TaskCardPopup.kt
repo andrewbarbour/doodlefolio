@@ -85,7 +85,7 @@ import java.util.Locale
 enum class TaskCardScreen(val title: String) {
     Main(""), Text("Text"), Due("Due date"), Reminder("Reminder"), ReminderTime("Reminder time"),
     Repeat("Repeat"), RepeatStart("Repeat starts"), RepeatEnd("Repeat ends"), Subtasks("Subtasks"),
-    List("Task list"), Notes("Notes");
+    List("Task list");
 
     /** Where Back goes; null on the main list (Back closes the card). */
     val parent: TaskCardScreen?
@@ -297,7 +297,6 @@ fun TaskCardContent(
                     reason = if (picked == null) "Tap a day first." else "Pick a day on or after the start.")
             }
             TaskCardScreen.List -> data.list?.let { ListScreen(it, subtitle, go, actions) }
-            TaskCardScreen.Notes -> NotesScreen(task, subtitle, go, actions)
             TaskCardScreen.Subtasks -> {
                 Header(screen.title, subtitle)
                 Body {
@@ -349,10 +348,6 @@ private fun MainList(
     }
     val taskDay = TaskDueDates.toLocalDate(task.dayDate) ?: today
     ValueLine("Repeat", data.template?.let { taskRepeatLabel(it, taskDay) } ?: "Off") { go(TaskCardScreen.Repeat) }
-    if (actions.onSaveNotes != null) {
-        val notes = task.notes?.trim()?.takeIf { it.isNotEmpty() }
-        ValueLine("Notes", notes?.lineSequence()?.first() ?: "None") { go(TaskCardScreen.Notes) }
-    }
     if (data.subtasks.isNotEmpty() || actions.onBreakDown != null) {
         val done = data.subtasks.count { it.done }
         ValueLine("Subtasks", if (data.subtasks.isEmpty()) "None" else "${data.subtasks.size}, $done done") {
@@ -366,6 +361,60 @@ private fun MainList(
         else if (list.fixedReason == null && actions.onListChange != null) ValueLine("List", name) { go(TaskCardScreen.List) }
         else InfoLine("List", list.fixedReason?.let { "$name ($it)" } ?: name)
     }
+    actions.onSaveNotes?.let { save -> InlineNotes(task, save) }
+}
+
+/**
+ * The task's notes, right on the card (15 Dec 2026): synced with Google Tasks' notes. They save by
+ * themselves a moment after typing stops, and when the card closes or opens another screen.
+ */
+@Composable
+private fun InlineNotes(task: Task, save: (String) -> Unit) {
+    var field by remember(task.id) { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(task.notes.orEmpty())) }
+    var lastSaved by remember(task.id) { mutableStateOf(task.notes.orEmpty().trim()) }
+    var focused by remember { mutableStateOf(false) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val saveNow by androidx.compose.runtime.rememberUpdatedState {
+        val now = field.text.trim()
+        if (now != lastSaved) { lastSaved = now; save(now) }
+    }
+    androidx.compose.runtime.LaunchedEffect(task.id, field.text) {
+        kotlinx.coroutines.delay(1200)
+        saveNow()
+    }
+    androidx.compose.runtime.DisposableEffect(task.id) { onDispose { saveNow() } }
+
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Notes", fontSize = EInkTheme.Typography.bodyLarge, color = EInkTheme.Colors.primary, modifier = Modifier.weight(1f))
+        // Calendar button: types today's date as "2026.12.14 - " at the cursor, for dated notes
+        Box(
+            Modifier.size(EInkTheme.Global.touchTarget).noRippleClickable {
+                field = stampNotes(field, focused, LocalDate.now())
+                if (!focused) runCatching { focus.requestFocus() }
+            },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                androidx.compose.material.icons.Icons.Default.CalendarToday, contentDescription = "Insert today's date",
+                tint = EInkTheme.Colors.primary, modifier = Modifier.size(28.dp)
+            )
+        }
+    }
+    OutlinedTextField(
+        value = field,
+        onValueChange = { field = it.copy(text = it.text.take(NOTES_MAX)) },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp)
+            .focusRequester(focus).onFocusChanged { focused = it.isFocused; if (!it.isFocused) saveNow() },
+        placeholder = { Text("Details, links, anything to remember", color = EInkTheme.TextField.hintColor) },
+        textStyle = androidx.compose.ui.text.TextStyle(fontSize = EInkTheme.Typography.bodyLarge),
+        colors = TextFieldDefaults.outlinedTextFieldColors(
+            textColor = EInkTheme.TextField.textColor,
+            backgroundColor = EInkTheme.ModernDialog.background,
+            cursorColor = EInkTheme.Colors.primary,
+            focusedBorderColor = EInkTheme.TextField.focusedBorderColor,
+            unfocusedBorderColor = EInkTheme.TextField.borderColor
+        )
+    )
 }
 
 /** The task lists BooxDay syncs; picking one moves the task there (owner decision 47). */
@@ -791,58 +840,6 @@ private fun formatHour(hour: Int): String =
 private fun formatMinuteOfDay(minuteOfDay: Int): String =
     LocalTime.of(minuteOfDay / 60, minuteOfDay % 60)
         .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault()))
-
-/**
- * The task's notes (Dec 2026): typed details, synced with the notes Google Tasks keeps for the task
- * ("details" in Google's apps). Save keeps them; Back leaves them as they were.
- */
-@Composable
-private fun ColumnScope.NotesScreen(task: Task, subtitle: String, go: (TaskCardScreen) -> Unit, actions: TaskCardActions) {
-    val saved = task.notes.orEmpty()
-    var field by remember(task.id) { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(saved)) }
-    val text = field.text
-    var focused by remember { mutableStateOf(false) }
-    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
-    Header(TaskCardScreen.Notes.title, subtitle)
-    Body {
-        // Calendar button (15 Dec 2026): types today's date as "2026.12.14 - " at the cursor, for dated notes
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Box(
-                Modifier.size(EInkTheme.Global.touchTarget).noRippleClickable {
-                    field = stampNotes(field, focused, LocalDate.now())
-                    if (!focused) runCatching { focus.requestFocus() }
-                },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    androidx.compose.material.icons.Icons.Default.CalendarToday, contentDescription = "Insert today's date",
-                    tint = EInkTheme.Colors.primary, modifier = Modifier.size(28.dp)
-                )
-            }
-        }
-        OutlinedTextField(
-            value = field,
-            onValueChange = { field = it.copy(text = it.text.take(NOTES_MAX)) },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp)
-                .focusRequester(focus).onFocusChanged { focused = it.isFocused },
-            placeholder = { Text("Details, links, anything to remember", color = EInkTheme.TextField.hintColor) },
-            textStyle = androidx.compose.ui.text.TextStyle(fontSize = EInkTheme.Typography.bodyLarge),
-            colors = TextFieldDefaults.outlinedTextFieldColors(
-                textColor = EInkTheme.TextField.textColor,
-                backgroundColor = EInkTheme.ModernDialog.background,
-                cursorColor = EInkTheme.Colors.primary,
-                focusedBorderColor = EInkTheme.TextField.focusedBorderColor,
-                unfocusedBorderColor = EInkTheme.TextField.borderColor
-            )
-        )
-    }
-    val changed = text.trim() != saved.trim()
-    Footer2(
-        { go(TaskCardScreen.Main) }, "Back",
-        { if (changed) { actions.onSaveNotes?.invoke(text.trim()); go(TaskCardScreen.Main) } },
-        "Save", enabled = changed, reason = "Change the notes first."
-    )
-}
 
 /**
  * Puts "yyyy.MM.dd - " for [day] into the notes: at the cursor (replacing any selection) when the

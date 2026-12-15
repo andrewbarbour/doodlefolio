@@ -118,7 +118,9 @@ data class TaskCardData(
     val parentWords: String?,
     val startScreen: TaskCardScreen = TaskCardScreen.Main,
     /** The task's Google Tasks list (task sync, owner decisions 47 and 53); null hides the List line. */
-    val list: TaskCardList? = null
+    val list: TaskCardList? = null,
+    /** An empty row being made into a task: the title opens ready for typing (15 Dec 2026). */
+    val isNew: Boolean = false
 )
 
 data class TaskCardList(
@@ -261,15 +263,21 @@ fun TaskCardContent(
                     (data.parentWords?.let { " · subtask of “$it”" } ?: "")
                 val saveTitle = actions.onSaveTitle
                 if (saveTitle != null) {
-                    EditableTitle(task.id, titleText, recognizedText, dayLine, saveTitle)
+                    EditableTitle(task.id, titleText, recognizedText, dayLine, saveTitle, isNew = data.isNew)
                 } else {
                     Header(title = words ?: "Handwritten task", subtitle = dayLine, italic = titleText == null && words != null)
                 }
-                Body { MainList(data, titleText, defaultReminderMinuteOfDay, today, go, actions) }
-                if (actions.onSaveTitle != null || actions.onSaveNotes != null) {
-                    KeyboardToggle(typing)
-                    if (typing.open) CompactKeyboard(typing)
+                // The card keyboard takes room from the list: show its end (the notes) when it opens
+                val mainScroll = rememberScrollState()
+                androidx.compose.runtime.LaunchedEffect(typing.open) {
+                    if (typing.open) {
+                        kotlinx.coroutines.delay(100)  // after the keyboard's first layout
+                        mainScroll.scrollTo(mainScroll.maxValue)
+                    }
                 }
+                Body(mainScroll) { MainList(data, titleText, defaultReminderMinuteOfDay, today, go, actions) }
+                // Its toggle is beside the Notes date button
+                if (actions.onSaveNotes != null && typing.open) CompactKeyboard(typing)
                 Footer3(actions.onDismiss, "Close", actions.onDelete, "Delete", actions.onMove, actions.moveLabel)
             }
             TaskCardScreen.Due -> DueScreen(task, subtitle, today, go, actions)
@@ -402,6 +410,8 @@ private fun InlineNotes(task: Task, save: (String) -> Unit) {
 
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Notes", fontSize = EInkTheme.Typography.bodyLarge, color = EInkTheme.Colors.primary, modifier = Modifier.weight(1f))
+        // Opens and closes the card's own keyboard (above Close / Delete / Move)
+        if (typing != null) KeyboardToggle(typing)
         // Calendar button: types today's date as "2026.12.14 - " at the cursor, for dated notes
         Box(
             Modifier.size(EInkTheme.Global.touchTarget).noRippleClickable {
@@ -419,7 +429,8 @@ private fun InlineNotes(task: Task, save: (String) -> Unit) {
     OutlinedTextField(
         value = field,
         onValueChange = { field = it.copy(text = it.text.take(NOTES_MAX)) },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp)
+        // Shorter while the card keyboard is open, so the Notes line and its buttons stay in view
+        modifier = Modifier.fillMaxWidth().heightIn(min = if (typing?.open == true) 72.dp else 120.dp)
             .focusRequester(focus).onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) typing?.target = target else saveNow()
@@ -621,9 +632,13 @@ private fun Header(title: String, subtitle: String, italic: Boolean = false) {
  * with no other popup; leaving the field any other way keeps the handwriting.
  */
 @Composable
-private fun EditableTitle(taskId: String, titleText: String?, recognizedText: String?, subtitle: String, save: (String) -> Unit) {
-    val handwritten = titleText == null
-    var editing by remember(taskId) { mutableStateOf(false) }
+private fun EditableTitle(
+    taskId: String, titleText: String?, recognizedText: String?, subtitle: String, save: (String) -> Unit,
+    isNew: Boolean = false
+) {
+    // A new task has no handwriting to keep: leaving its field saves what was typed
+    val handwritten = titleText == null && !isNew
+    var editing by remember(taskId) { mutableStateOf(isNew) }
     // The words just saved, shown until the card reloads with them
     var shown by remember(taskId, titleText) { mutableStateOf<String?>(null) }
     val title = shown ?: titleText ?: recognizedText
@@ -633,7 +648,8 @@ private fun EditableTitle(taskId: String, titleText: String?, recognizedText: St
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                title ?: "Handwritten task", fontSize = EInkTheme.ModernDialog.titleFontSize, fontWeight = FontWeight.Bold,
+                title ?: if (isNew) "Tap to name this task" else "Handwritten task",
+                fontSize = EInkTheme.ModernDialog.titleFontSize, fontWeight = FontWeight.Bold,
                 fontStyle = if (shown == null && handwritten && title != null) FontStyle.Italic else FontStyle.Normal,
                 color = EInkTheme.Colors.primary, maxLines = 3, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -713,8 +729,11 @@ private fun EditableTitle(taskId: String, titleText: String?, recognizedText: St
 
 /** The part between header and buttons; scrolls if a long subtask list or big font makes it too tall. */
 @Composable
-private fun ColumnScope.Body(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), content = content)
+private fun ColumnScope.Body(
+    scroll: androidx.compose.foundation.ScrollState = rememberScrollState(),
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(Modifier.weight(1f, fill = false).verticalScroll(scroll), content = content)
 }
 
 @Composable
@@ -966,12 +985,13 @@ internal fun stampNotes(
 ): androidx.compose.ui.text.input.TextFieldValue {
     val stamp = day.format(DateTimeFormatter.ofPattern("yyyy.MM.dd")) + " - "
     val old = value.text
-    val (start, end, insert) = if (focused) {
-        Triple(value.selection.min.coerceIn(0, old.length), value.selection.max.coerceIn(0, old.length), stamp)
+    val (start, end) = if (focused) {
+        value.selection.min.coerceIn(0, old.length) to value.selection.max.coerceIn(0, old.length)
     } else {
-        val newline = if (old.isEmpty() || old.endsWith("\n")) "" else "\n"
-        Triple(old.length, old.length, newline + stamp)
+        old.length to old.length
     }
+    // Each stamp starts a new line (15 Dec 2026), except at the very start of the notes
+    val insert = (if (start == 0) "" else "\n") + stamp
     val text = (old.substring(0, start) + insert + old.substring(end)).take(NOTES_MAX)
     val cursor = (start + insert.length).coerceAtMost(text.length)
     return androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(cursor))

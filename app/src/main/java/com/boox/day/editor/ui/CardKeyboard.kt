@@ -134,28 +134,18 @@ internal fun fitTyped(value: TextFieldValue, max: Int, singleLine: Boolean): Tex
     return TextFieldValue(text, TextRange(value.selection.start.coerceAtMost(text.length), value.selection.end.coerceAtMost(text.length)))
 }
 
-/** The button that opens and closes the card keyboard. */
+/** The icon that opens and closes the card keyboard (beside the Notes date button). */
 @Composable
 internal fun KeyboardToggle(typing: CardTyping) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
-        Row(
-            Modifier
-                .height(EInkTheme.Global.touchTarget)
-                .border(1.dp, EInkTheme.Colors.primary, RoundedCornerShape(EInkTheme.Global.cornerRadius))
-                .noRippleClickable { typing.toggle() }
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                if (typing.open) Icons.Default.KeyboardHide else Icons.Default.Keyboard,
-                contentDescription = null, tint = EInkTheme.Colors.primary, modifier = Modifier.size(28.dp)
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                if (typing.open) "Hide Keyboard" else "Keyboard",
-                fontSize = EInkTheme.Typography.bodyLarge, color = EInkTheme.Colors.primary
-            )
-        }
+    Box(
+        Modifier.size(EInkTheme.Global.touchTarget).noRippleClickable { typing.toggle() },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            if (typing.open) Icons.Default.KeyboardHide else Icons.Default.Keyboard,
+            contentDescription = if (typing.open) "Hide keyboard" else "Show keyboard",
+            tint = EInkTheme.Colors.primary, modifier = Modifier.size(28.dp)
+        )
     }
 }
 

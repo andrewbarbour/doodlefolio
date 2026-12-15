@@ -5204,13 +5204,11 @@ private fun PersistentCanvasHost(
 
         fun openTaskCard(task: Task, startScreen: com.boox.day.editor.ui.TaskCardScreen = com.boox.day.editor.ui.TaskCardScreen.Main) {
             edits.read(task, tasksNormalHeight) { edit ->
-                if (!edit.occupied && startScreen == com.boox.day.editor.ui.TaskCardScreen.Main) {
-                    edits.typing = edit
-                } else {
-                    val card = loadTaskCard(edit.task, startScreen)
-                    edits.cardEdit = edit
-                    taskCard = card
-                }
+                // An empty row opens the whole card too (15 Dec 2026), its title ready for typing
+                val card = loadTaskCard(edit.task, startScreen)
+                    .let { if (!edit.occupied) it.copy(isNew = true) else it }
+                edits.cardEdit = edit
+                taskCard = card
             }
         }
 

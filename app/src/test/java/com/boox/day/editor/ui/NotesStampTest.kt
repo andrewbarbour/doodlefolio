@@ -13,20 +13,23 @@ class NotesStampTest {
     @Test
     fun theStampGoesAtTheCursor() {
         val out = stampNotes(TextFieldValue("ab\ncd", TextRange(3)), focused = true, day)
-        assertEquals("ab\n2026.12.14 - cd", out.text)
-        assertEquals(TextRange(16), out.selection)
+        assertEquals("ab\n\n2026.12.14 - cd", out.text)
+        assertEquals(TextRange(17), out.selection)
     }
 
     @Test
     fun theStampReplacesASelection() {
         val out = stampNotes(TextFieldValue("one two", TextRange(4, 7)), focused = true, day)
-        assertEquals("one 2026.12.14 - ", out.text)
+        assertEquals("one \n2026.12.14 - ", out.text)
     }
 
     @Test
     fun withoutFocusItGoesOnANewLineAtTheEnd() {
         assertEquals("x\n2026.12.14 - ", stampNotes(TextFieldValue("x", TextRange(0)), focused = false, day).text)
         assertEquals("2026.12.14 - ", stampNotes(TextFieldValue(""), focused = false, day).text)
+        assertEquals("x\n\n2026.12.14 - ", stampNotes(TextFieldValue("x\n"), focused = false, day).text)
+        // At the very start: no blank first line
+        assertEquals("2026.12.14 - x", stampNotes(TextFieldValue("x", TextRange(0)), focused = true, day).text)
     }
 
     @Test

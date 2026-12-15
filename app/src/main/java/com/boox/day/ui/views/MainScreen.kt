@@ -5940,6 +5940,31 @@ private fun PersistentCanvasHost(
                                 }
                             }
                         } else null,
+                        onSaveTitle = { words ->
+                            // In place on the card (15 Dec 2026): same checked save as the type dialog
+                            // (handwriting is erased), then the open card reloads with the new title
+                            val text = words.take(EInkTheme.TasksTab.typedTextMaxLength)
+                            edits.readCard(cardTask, tasksNormalHeight) { edit ->
+                                edits.save(edit, text, tasksNormalHeight) { saved, savedWords ->
+                                    onTaskTypedTextChanged(saved, savedWords)
+                                    scope.launch {
+                                        val fresh = withContext(Dispatchers.IO) {
+                                            appRepository.taskRepository.getTaskById(saved.id)
+                                        } ?: return@launch
+                                        if (taskCard?.task?.id != fresh.id) return@launch
+                                        edits.read(fresh, tasksNormalHeight) { now ->
+                                            if (taskCard?.task?.id == now.task.id) {
+                                                val data = loadTaskCard(now.task, com.boox.day.editor.ui.TaskCardScreen.Main)
+                                                if (taskCard?.task?.id == now.task.id) {
+                                                    edits.cardEdit = now
+                                                    taskCard = data
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
                         onPriorityChange = { priority ->
                             onChangeTaskPriority(cardTask, priority)
                             taskCard = card.copy(task = cardTask.copy(priority = priority))

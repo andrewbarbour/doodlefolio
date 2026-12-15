@@ -31,6 +31,13 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -152,7 +159,12 @@ class TaskCardActions(
     /** Move the task to that Google Tasks list (its subtasks along); null: can't be changed. */
     val onListChange: ((String) -> Unit)? = null,
     /** Save the task's notes (synced with Google Tasks' notes); null hides the Notes line. */
-    val onSaveNotes: ((String) -> Unit)? = null
+    val onSaveNotes: ((String) -> Unit)? = null,
+    /**
+     * Save these words as the task's typed title, right on the card (erases its handwriting, like
+     * Convert to Text). Null: the title can't be edited in place.
+     */
+    val onSaveTitle: ((String) -> Unit)? = null
 )
 
 @Composable
@@ -242,7 +254,12 @@ fun TaskCardContent(
             TaskCardScreen.Main -> {
                 val dayLine = "On " + taskDay.format(LONG_DAY) +
                     (data.parentWords?.let { " · subtask of “$it”" } ?: "")
-                Header(title = words ?: "Handwritten task", subtitle = dayLine, italic = titleText == null && words != null)
+                val saveTitle = actions.onSaveTitle
+                if (saveTitle != null) {
+                    EditableTitle(task.id, titleText, recognizedText, dayLine, saveTitle)
+                } else {
+                    Header(title = words ?: "Handwritten task", subtitle = dayLine, italic = titleText == null && words != null)
+                }
                 Body { MainList(data, titleText, defaultReminderMinuteOfDay, today, go, actions) }
                 Footer3(actions.onDismiss, "Close", actions.onDelete, "Delete", actions.onMove, actions.moveLabel)
             }
@@ -589,6 +606,91 @@ private fun Header(title: String, subtitle: String, italic: Boolean = false) {
         fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
         color = EInkTheme.Colors.primary, maxLines = 3, overflow = TextOverflow.Ellipsis
     )
+    Spacer(Modifier.height(4.dp))
+    Text(subtitle, fontSize = EInkTheme.Typography.bodyMedium, color = EInkTheme.Colors.darkGray, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Spacer(Modifier.height(12.dp))
+    Divider(color = EInkTheme.Colors.primary, thickness = 1.dp)
+}
+
+/**
+ * The main screen's title, editable in place (15 Dec 2026). Tap it to get a text field. A typed title
+ * saves on Done, when the field loses focus, or when the card closes. A handwritten one shows a font
+ * button inside the field: it (or Done) puts the words in as typed text and erases the handwriting,
+ * with no other popup; leaving the field any other way keeps the handwriting.
+ */
+@Composable
+private fun EditableTitle(taskId: String, titleText: String?, recognizedText: String?, subtitle: String, save: (String) -> Unit) {
+    val handwritten = titleText == null
+    var editing by remember(taskId) { mutableStateOf(false) }
+    // The words just saved, shown until the card reloads with them
+    var shown by remember(taskId, titleText) { mutableStateOf<String?>(null) }
+    val title = shown ?: titleText ?: recognizedText
+    if (!editing) {
+        Row(
+            Modifier.fillMaxWidth().noRippleClickable { editing = true },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                title ?: "Handwritten task", fontSize = EInkTheme.ModernDialog.titleFontSize, fontWeight = FontWeight.Bold,
+                fontStyle = if (shown == null && handwritten && title != null) FontStyle.Italic else FontStyle.Normal,
+                color = EInkTheme.Colors.primary, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    } else {
+        val start = title.orEmpty().take(EInkTheme.TasksTab.typedTextMaxLength)
+        var field by remember { mutableStateOf(TextFieldValue(start, TextRange(start.length))) }
+        val focus = remember { FocusRequester() }
+        var hadFocus by remember { mutableStateOf(false) }
+        val commit by androidx.compose.runtime.rememberUpdatedState { convert: Boolean ->
+            if (editing) {
+                editing = false
+                val words = field.text.trim()
+                if (words.isNotEmpty() && (convert || !handwritten) && words != titleText) {
+                    shown = words
+                    save(words)
+                }
+            }
+        }
+        OutlinedTextField(
+            value = field,
+            onValueChange = { field = it.copy(text = it.text.replace('\n', ' ').take(EInkTheme.TasksTab.typedTextMaxLength)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged {
+                if (it.isFocused) hadFocus = true else if (hadFocus) commit(false)
+            },
+            textStyle = androidx.compose.ui.text.TextStyle(
+                fontSize = EInkTheme.ModernDialog.titleFontSize, fontWeight = FontWeight.Bold
+            ),
+            placeholder = { Text("Task name", color = EInkTheme.TextField.hintColor) },
+            trailingIcon = if (handwritten) {
+                {
+                    // The font button: make the title typed text right here
+                    Box(
+                        Modifier.size(EInkTheme.Global.touchTarget).noRippleClickable { commit(true) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Default.TextFields, contentDescription = "Convert to typed text",
+                            tint = EInkTheme.Colors.primary, modifier = Modifier.size(28.dp)
+                        )
+                    }
+                }
+            } else null,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { commit(true) }),
+            colors = TextFieldDefaults.outlinedTextFieldColors(
+                textColor = EInkTheme.TextField.textColor,
+                backgroundColor = EInkTheme.ModernDialog.background,
+                cursorColor = EInkTheme.Colors.primary,
+                focusedBorderColor = EInkTheme.TextField.focusedBorderColor,
+                unfocusedBorderColor = EInkTheme.TextField.borderColor
+            )
+        )
+        androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        // Closing the card mid-edit keeps a typed title's changes (a handwritten one stays as it was)
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { commit(false) } }
+    }
     Spacer(Modifier.height(4.dp))
     Text(subtitle, fontSize = EInkTheme.Typography.bodyMedium, color = EInkTheme.Colors.darkGray, maxLines = 2, overflow = TextOverflow.Ellipsis)
     Spacer(Modifier.height(12.dp))

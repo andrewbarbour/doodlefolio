@@ -3,7 +3,6 @@ package com.boox.day.ui.theme
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.LocalRippleConfiguration
 import androidx.compose.material.MaterialTheme
@@ -47,7 +46,10 @@ private object NoIndication : IndicationNodeFactory {
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
-fun InkaTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+// Always light: every screen is drawn with fixed e-ink black-on-white colours, so following
+// the system dark mode only turned Material surfaces (outlined buttons, fields) black under
+// black text on tablets set to dark mode.
+fun InkaTheme(darkTheme: Boolean = false, content: @Composable () -> Unit) {
     val colors = if (darkTheme) {
         DarkColorPalette
     } else {

@@ -1132,6 +1132,11 @@ class DrawCanvas(
         get() = usesSoftEraserTrail(OnyxCompat.hasHardwareDisplayController, androidPenBackend)
     private val androidPenInput by lazy {
         AndroidStylusInput(inputCallback, { pressure }) { action, point, normalizedPressure, erasing ->
+            val live = liveInk
+            if (live != null) {
+                previewOnLcd(live, action, point, erasing)
+                return@AndroidStylusInput
+            }
             // Use the SDK's pressure-aware EPD commands synchronously. Its AppTouchRender
             // queues MotionEvent references on Rx; Android may recycle those before use.
             when (action) {
@@ -1154,6 +1159,41 @@ class DrawCanvas(
                     // Drop transient ink on palm cancellation, focus loss or a lost UP.
                     if (surfaceReady && sharedCanvasHash == hashCode()) drawCanvasToView(null)
                 }
+            }
+        }
+    }
+
+    /**
+     * Live ink drawn by the app, on tablets that are not BOOX (Dec 2026). Their screens have no e-ink
+     * controller, so the EPD calls above show nothing until the stroke is saved. See [LiveInk].
+     */
+    private val liveInk: LiveInk? by lazy {
+        if (com.boox.day.notifications.NotificationPermissionHelper.isBooxDevice()) null
+        else LiveInk(this) { pendingPenLists.get() }.also { overlay.add(it) }
+    }
+
+    private fun previewOnLcd(live: LiveInk, action: Int, point: TouchPoint?, erasing: Boolean) {
+        when (action) {
+            MotionEvent.ACTION_DOWN -> {
+                val zoom = page.zoomLevel.value
+                val settings = state.penSettings[state.pen.penName]!!
+                val kind = when {
+                    erasing || state.mode == Mode.Erase -> LiveInk.Kind.ERASER
+                    state.mode == Mode.Select -> LiveInk.Kind.SELECTION
+                    state.mode == Mode.Line -> LiveInk.Kind.LINE
+                    else -> LiveInk.Kind.STROKE
+                }
+                val size = if (kind == LiveInk.Kind.ERASER) {
+                    if (state.eraser == Eraser.PEN) ERASER_WIDTH else 3f
+                } else settings.strokeSize
+                live.begin(point!!, kind, state.pen, size, settings.color,
+                    pressure.toInt().coerceAtLeast(1), page.scroll, zoom)
+            }
+            MotionEvent.ACTION_MOVE -> live.extend(point!!)
+            MotionEvent.ACTION_UP -> live.finish()
+            MotionEvent.ACTION_CANCEL -> {
+                live.cancel()
+                if (surfaceReady && sharedCanvasHash == hashCode()) drawCanvasToView(null)
             }
         }
     }
@@ -1192,6 +1232,11 @@ class DrawCanvas(
                 return wasCaptured
             }
             val handled = androidPenInput.onTouchEvent(local, bounds)
+            // Without the e-ink controller the app draws the ink, so it needs each pen sample as it
+            // arrives rather than batched to the next frame: one frame less between pen and ink.
+            if (handled && !wasCaptured && androidPenInput.isCaptured && liveInk != null) {
+                requestUnbufferedDispatch(event)
+            }
             if (handled && !androidPenInput.isCaptured) {
                 updatePenAndStroke()
             }

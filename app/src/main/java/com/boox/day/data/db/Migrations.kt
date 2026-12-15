@@ -964,3 +964,16 @@ val MIGRATION_36_37 = object : Migration(36, 37) {
         TaskInkSchema.createTriggers(db)
     }
 }
+
+/**
+ * v38 (Dec 2026): a task's notes (`task.notes`), and the notes last synced with a task service
+ * (`task_sync_link.syncedNotes`, Google Tasks' notes). Google lists are read again from the start
+ * once, so the notes tasks already have there come in (the cursor only brings what changed).
+ */
+val MIGRATION_37_38 = object : Migration(37, 38) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE task ADD COLUMN notes TEXT DEFAULT NULL")
+        db.execSQL("ALTER TABLE `task_sync_link` ADD COLUMN `syncedNotes` TEXT DEFAULT NULL")
+        db.execSQL("UPDATE `task_sync_list` SET pullCursor = NULL WHERE provider = 'GOOGLE_TASKS'")
+    }
+}

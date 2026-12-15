@@ -434,6 +434,7 @@ class TaskSyncSenderTest {
         }
         override fun setPriority(taskId: String, priority: String) = db.taskDao().setPriority(taskId, priority)
         override fun setReminder(taskId: String, minuteOfDay: Int?) = db.taskDao().setReminderMinuteOfDay(taskId, minuteOfDay)
+        override fun setNotes(taskId: String, notes: String?) = db.taskDao().setNotes(taskId, notes?.takeIf { it.isNotBlank() })
         override fun moveToDay(task: Task, day: String) = false
         override fun clear(task: Task): Boolean {
             db.taskDao().clearTaskMetadata(task.id)

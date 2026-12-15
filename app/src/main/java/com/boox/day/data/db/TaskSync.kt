@@ -79,7 +79,12 @@ data class TaskSyncLink(
      */
     val syncedPriority: String? = null,
     /** The task's own reminder time last synced (minutes after midnight; null = the usual time), with [syncedPriority]. */
-    val syncedReminder: Int? = null
+    val syncedReminder: Int? = null,
+    /**
+     * The notes last synced (v38), "" for none; null: not synced yet (a link from before v38, or a
+     * service that doesn't carry notes), so the tablet's count as in step with the service.
+     */
+    @ColumnInfo(defaultValue = "NULL") val syncedNotes: String? = null
 )
 
 /** Why a task stays on the tablet only (task_sync_link.keptReason). */
@@ -239,13 +244,14 @@ interface TaskSyncDao {
         "UPDATE task_sync_link SET listId = :listId, remoteId = :remoteId, remoteVersion = :remoteVersion, syncedTitle = :title, " +
             "syncedCompleted = :completed, syncedDueDay = :dueDay, syncedParentRemoteId = :parentRemoteId, " +
             "remoteParentId = :remoteParentId, contentHash = :contentHash, " +
-            "remoteUndated = :remoteUndated, syncedPriority = :priority, syncedReminder = :reminder, orphanedAt = NULL, " +
+            "remoteUndated = :remoteUndated, syncedPriority = :priority, syncedReminder = :reminder, " +
+            "syncedNotes = COALESCE(:notes, syncedNotes), orphanedAt = NULL, " +
             "syncedAt = :now WHERE taskId = :taskId"
     )
     fun updateSyncedLink(
         taskId: String, listId: String, remoteId: String, remoteVersion: String?, title: String, completed: Boolean,
         dueDay: String?, parentRemoteId: String?, remoteParentId: String?, contentHash: String, remoteUndated: Boolean,
-        priority: String?, reminder: Int?, now: Long
+        priority: String?, reminder: Int?, notes: String?, now: Long
     )
 
     // ── Merging what the service changed (tasksync/TaskSyncMerger) ─────────────────────────
@@ -291,11 +297,12 @@ interface TaskSyncDao {
     @Query(
         "UPDATE task_sync_link SET remoteVersion = :remoteVersion, syncedTitle = :title, syncedCompleted = :completed, " +
             "syncedDueDay = :dueDay, remoteUndated = :remoteUndated, remoteParentId = :remoteParentId, " +
-            "syncedPriority = :priority, syncedReminder = :reminder, contentHash = :contentHash, syncedAt = :now WHERE taskId = :taskId"
+            "syncedPriority = :priority, syncedReminder = :reminder, syncedNotes = COALESCE(:notes, syncedNotes), " +
+            "contentHash = :contentHash, syncedAt = :now WHERE taskId = :taskId"
     )
     fun updateMergedLink(
         taskId: String, remoteVersion: String?, title: String, completed: Boolean, dueDay: String?,
-        remoteUndated: Boolean, remoteParentId: String?, priority: String?, reminder: Int?, contentHash: String, now: Long
+        remoteUndated: Boolean, remoteParentId: String?, priority: String?, reminder: Int?, notes: String?, contentHash: String, now: Long
     )
 
     /** [reason]: [TaskSyncKept]. */

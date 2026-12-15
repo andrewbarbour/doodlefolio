@@ -55,6 +55,9 @@ internal object TaskSyncRules {
 
     private val PRIORITIES = setOf("A", "B", "C")
 
+    /** The notes as sent ("" for none): blank counts as none (Dec 2026, DB v38). */
+    fun notes(task: Task): String = task.notes?.takeIf { it.isNotBlank() }.orEmpty()
+
     /**
      * Priority and reminder as sent with [dueDay]: a reminder only with a due day (it is a time on
      * that day), so a task sent undated has none.
@@ -71,7 +74,9 @@ internal object TaskSyncRules {
     fun contentHash(task: Task, parentRemoteId: String?, extras: Boolean = false): String {
         val parent = parentRemoteId ?: if (task.parentTaskId != null) "local" else ""
         val fields = listOf(textToSend(task).orEmpty(), task.isCompleted.toString(), dueDay(task), parent) +
-            if (extras) listOf(priority(task), task.reminderMinuteOfDay?.toString().orEmpty()) else emptyList()
+            (if (extras) listOf(priority(task), task.reminderMinuteOfDay?.toString().orEmpty()) else emptyList()) +
+            // Notes only when there are some, so a task without notes keeps the hash its link holds
+            notes(task).let { if (it.isEmpty()) emptyList() else listOf("notes", it) }
         val digest = MessageDigest.getInstance("SHA-256").digest(fields.joinToString("\u0000").toByteArray(Charsets.UTF_8))
         return digest.joinToString("") { "%02x".format(it) }
     }

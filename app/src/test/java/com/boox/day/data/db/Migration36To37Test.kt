@@ -75,7 +75,7 @@ class Migration36To37Test {
             )
         }
 
-        val migrated = openMigrated(MIGRATION_36_37)
+        val migrated = openMigrated(MIGRATION_36_37, MIGRATION_37_38)
 
         // What was there is untouched
         assertEquals("sync-task-1", migrated.taskDao().getById("task-1")?.syncTaskId)
@@ -138,7 +138,7 @@ class Migration36To37Test {
         // Room checks every table against its entity when it opens the migrated file
         val migrated = openMigrated(
             MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33,
-            MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37
+            MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38
         )
 
         assertNotNull(migrated.pageDao().getById("legacy-page"))

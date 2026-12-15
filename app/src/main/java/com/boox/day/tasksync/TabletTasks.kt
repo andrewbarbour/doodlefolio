@@ -38,6 +38,9 @@ internal interface TabletTasks {
     /** Its own reminder time (minutes after midnight), null = the usual time. */
     fun setReminder(taskId: String, minuteOfDay: Int?)
 
+    /** Its notes (Google Tasks' notes); null or "" = none. */
+    fun setNotes(taskId: String, notes: String?)
+
     /** Moves it, with its subtasks and ink, to [day] (its link goes along); false: not now. */
     fun moveToDay(task: Task, day: String): Boolean
 
@@ -130,6 +133,11 @@ internal class RepositoryTabletTasks(
 
     override fun setReminder(taskId: String, minuteOfDay: Int?) {
         repo.setReminderMinuteOfDay(taskId, minuteOfDay)
+        tasks.getDayDateById(taskId)?.let(::changed)
+    }
+
+    override fun setNotes(taskId: String, notes: String?) {
+        repo.setTaskNotes(taskId, notes)
         tasks.getDayDateById(taskId)?.let(::changed)
     }
 

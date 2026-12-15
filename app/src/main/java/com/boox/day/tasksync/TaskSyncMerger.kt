@@ -253,6 +253,14 @@ internal class TaskSyncMerger(
         val takeReminder = theirs != null && theirs.reminderMinute != lastReminder && theirs.reminderMinute != ours.reminderMinute &&
             serviceWins(ours.reminderMinute != lastReminder)
 
+        // Notes (Google Tasks, DB v38), by the same rules. A link from before notes synced counts as
+        // in step with the tablet, so notes already in the service come in
+        val theirNotes = remote.notes
+        val ourNotes = TaskSyncRules.notes(task)
+        val lastNotes = link.syncedNotes ?: ourNotes
+        val takeNotes = theirNotes != null && theirNotes != lastNotes && theirNotes != ourNotes &&
+            serviceWins(ourNotes != lastNotes)
+
         // The move first: if it can't be done now, nothing is written
         var row = task
         if (takeDue) row = applyDue(task, remote.dueDay)
@@ -260,6 +268,7 @@ internal class TaskSyncMerger(
         if (takeDone) tablet.setCompleted(row.id, remote.completed)
         if (takePriority) tablet.setPriority(row.id, theirs!!.priority)
         if (takeReminder) tablet.setReminder(row.id, theirs!!.reminderMinute)
+        if (takeNotes) tablet.setNotes(row.id, theirNotes)
 
         val after = tasks.getById(row.id) ?: throw IllegalStateException("Merged row vanished")
         sync.updateMergedLink(
@@ -272,11 +281,12 @@ internal class TaskSyncMerger(
             remoteParentId = remote.parentRemoteId,
             priority = theirs?.priority,
             reminder = theirs?.reminderMinute,
+            notes = theirNotes,
             contentHash = hashOf(after),
             now = clock()
         )
         sendBackWhatDiffers(after, remote)
-        return if (takeWords || takeDone || takeDue || takePriority || takeReminder) Result.APPLIED else Result.UNCHANGED
+        return if (takeWords || takeDone || takeDue || takePriority || takeReminder || takeNotes) Result.APPLIED else Result.UNCHANGED
     }
 
     /**
@@ -321,7 +331,8 @@ internal class TaskSyncMerger(
             task.isCompleted != remote.completed ||
             (remote.carriesDue && due != remote.dueDay) ||
             tabletParent != link.syncedParentRemoteId ||
-            (theirs != null && keptExtras(task, due) != theirs)
+            (theirs != null && keptExtras(task, due) != theirs) ||
+            (remote.notes != null && TaskSyncRules.notes(task) != remote.notes)
         if (differs) sync.queueUpsert(task.id, clock()) else tasks.dropQueuedSyncUpsert(task.id)
     }
 
@@ -344,19 +355,27 @@ internal class TaskSyncMerger(
         // On its due day; undated, on the day it first comes (owner decision 1); a To Do step, on its
         // parent's day (owner decision 79)
         val day = if (remote.carriesDue) remote.dueDay ?: today() else parentDay(remote) ?: today()
-        findMatch(remote, day)?.let { match ->
+        findMatch(remote, day)?.let { found ->
             tablet.inTransaction {
+                // The service's notes when the tablet's task has none, so linking never clears them there
+                val match = remote.notes?.takeIf { it.isNotEmpty() && TaskSyncRules.notes(found).isEmpty() }
+                    ?.let { notes -> tablet.setNotes(found.id, notes); tasks.getById(found.id) } ?: found
                 sync.insertLink(linkFor(match, remote))
                 sendBackWhatDiffers(match, remote)
             }
-            createMarks?.clear(match.id)  // linked: a create of it, if one went, is done with
+            createMarks?.clear(found.id)  // linked: a create of it, if one went, is done with
             return Result.APPLIED
         }
         // Unticked ones only (owner decision 27): also keeps old finished tasks, left in the service
         // at turn-on, off the tablet when they are touched there
         if (remote.completed || remote.title.isBlank()) return Result.UNCHANGED
         val dueDay = remote.dueDay.takeIf { remote.carriesDue }
-        val added = tablet.add(day, remote.title, dueDay, remote.extras?.takeIf { extras }) { row -> sync.insertLink(linkFor(row, remote)) }
+        val notes = remote.notes?.takeIf { it.isNotEmpty() }
+        val added = tablet.add(day, remote.title, dueDay, remote.extras?.takeIf { extras }) { row ->
+            // Its notes in the same transaction, and in the link's hash, so it isn't sent back
+            if (notes != null) tablet.setNotes(row.id, notes)
+            sync.insertLink(linkFor(if (notes != null) row.copy(notes = notes) else row, remote))
+        }
         return if (added) Result.APPLIED else Result.WAITS
     }
 
@@ -403,6 +422,7 @@ internal class TaskSyncMerger(
             remoteParentId = remote.parentRemoteId,
             syncedPriority = remote.extras?.takeIf { extras }?.priority,
             syncedReminder = remote.extras?.takeIf { extras }?.reminderMinute,
+            syncedNotes = remote.notes,
             contentHash = TaskSyncRules.contentHash(task, parentLink?.remoteId, extras),
             syncedAt = clock()
         )

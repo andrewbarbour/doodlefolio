@@ -611,6 +611,7 @@ class DeviceSyncScanner(
                 parentSyncTaskId = parentSyncId,
                 dueDay = task.dueDay,
                 reminderMinuteOfDay = task.reminderMinuteOfDay,
+                notes = task.notes,
                 estimatedMinutes = task.estimatedMinutes,
                 migrationCount = task.migrationCount,
                 originalDate = task.originalDate,
@@ -1160,6 +1161,7 @@ class DeviceSyncScanner(
                 task.priority.isNotBlank() ||
                 task.dueDay != null ||
                 task.reminderMinuteOfDay != null ||
+                !task.notes.isNullOrBlank() ||
                 task.estimatedMinutes != null ||
                 task.templateId != null
 
@@ -1182,6 +1184,7 @@ class DeviceSyncScanner(
             if (prev.parentSyncTaskId != curr.parentSyncTaskId) changed += "parentSyncTaskId"
             if (prev.dueDay != curr.dueDay) changed += "dueDay"
             if (prev.reminderMinuteOfDay != curr.reminderMinuteOfDay) changed += "reminderMinuteOfDay"
+            if (prev.notes != curr.notes) changed += "notes"
             if (prev.estimatedMinutes != curr.estimatedMinutes) changed += "estimatedMinutes"
             if (prev.migrationCount != curr.migrationCount || prev.originalDate != curr.originalDate || prev.lastMigratedAt != curr.lastMigratedAt) {
                 changed += "rollover"
@@ -1193,7 +1196,7 @@ class DeviceSyncScanner(
 
         val ALL_TASK_FIELDS = setOf(
             "slot", "isCompleted", "priority", "typedText", "recognizedText", "convertedText",
-            "parentSyncTaskId", "dueDay", "reminderMinuteOfDay", "estimatedMinutes",
+            "parentSyncTaskId", "dueDay", "reminderMinuteOfDay", "notes", "estimatedMinutes",
             "rollover", "templateId", "externalSyncLink"
         )
 
@@ -1264,7 +1267,8 @@ internal fun TaskSyncLink.toWire(): ExternalTaskSyncLinkWire = ExternalTaskSyncL
     keptOnTablet = keptOnTablet,
     keptReason = keptReason,
     syncedPriority = syncedPriority,
-    syncedReminder = syncedReminder
+    syncedReminder = syncedReminder,
+    syncedNotes = syncedNotes
 )
 
 internal fun ExternalTaskSyncLinkWire.toEntity(localTaskId: String): TaskSyncLink = TaskSyncLink(
@@ -1286,5 +1290,6 @@ internal fun ExternalTaskSyncLinkWire.toEntity(localTaskId: String): TaskSyncLin
     keptOnTablet = keptOnTablet,
     keptReason = keptReason,
     syncedPriority = syncedPriority,
-    syncedReminder = syncedReminder
+    syncedReminder = syncedReminder,
+    syncedNotes = syncedNotes
 )

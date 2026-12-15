@@ -310,7 +310,8 @@ data class ExternalTaskSyncLinkWire(
     val keptOnTablet: Boolean = false,
     val keptReason: String? = null,
     val syncedPriority: String? = null,
-    val syncedReminder: Int? = null
+    val syncedReminder: Int? = null,
+    val syncedNotes: String? = null
 )
 
 @Serializable
@@ -327,6 +328,7 @@ data class TaskPayload(
     val parentSyncTaskId: String? = null,
     val dueDay: String? = null,
     val reminderMinuteOfDay: Int? = null,
+    val notes: String? = null,
     val estimatedMinutes: Int? = null,
     val migrationCount: Int = 0,
     val originalDate: String? = null,

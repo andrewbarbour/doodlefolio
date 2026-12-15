@@ -100,7 +100,7 @@ class Converters {
 
 @Database(
     entities = [Folder::class, Notebook::class, Page::class, Stroke::class, Image::class, Kv::class, DayPage::class, CalendarEvent::class, TextAnnotation::class, BooxNoteIndex::class, BooxNoteLink::class, BooxNoteSemanticAggregate::class, Task::class, RecurringTaskTemplate::class, RecurringTaskException::class, Attachment::class, LocalEvent::class, LocalCalendar::class, SummaryCache::class, ConnectedAccountEntity::class, CalendarSelectionEntity::class, UnifiedOcrPage::class, UnifiedOcrText::class, EntityCooccurrence::class, UserActivityPattern::class, TaskSyncLink::class, TaskSyncOutboxEntry::class, TaskSyncList::class, CalDavAccount::class, CalDavCalendar::class, CalDavResource::class, CalDavTaskFile::class, SyncOutboxOp::class, SyncEntityMeta::class, SyncTombstone::class, SyncPeerCursor::class, SyncBlobState::class, SyncApplyGuard::class, TaskInkOrigin::class, TaskInkRemoved::class],
-    version = CURRENT_DB_VERSION,  // v37: task_ink_origin (the original of each task stroke); v36: Multi-Device Sync tables, Page author dimensions, Task.syncTaskId; v35: note links without a calendar_events key
+    version = CURRENT_DB_VERSION,  // v38: Task.notes, task_sync_link.syncedNotes; v37: task_ink_origin (the original of each task stroke); v36: Multi-Device Sync tables, Page author dimensions, Task.syncTaskId; v35: note links without a calendar_events key
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -362,7 +362,8 @@ abstract class AppDatabase : RoomDatabase() {
                                 MIGRATION_33_34,
                                 MIGRATION_34_35,
                                 MIGRATION_35_36,
-                                MIGRATION_36_37
+                                MIGRATION_36_37,
+                                MIGRATION_37_38
                             )
 
                     // No destructive fallback in any build (plan T2, Oct 2026): the real-data

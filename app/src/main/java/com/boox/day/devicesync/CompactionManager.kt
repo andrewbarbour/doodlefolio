@@ -494,6 +494,7 @@ class CompactionManager(
                         parentSyncTaskId = task.parentTaskId?.let { taskIdToSyncId[it] },
                         dueDay = task.dueDay,
                         reminderMinuteOfDay = task.reminderMinuteOfDay,
+                        notes = task.notes,
                         estimatedMinutes = task.estimatedMinutes,
                         migrationCount = task.migrationCount,
                         originalDate = task.originalDate,

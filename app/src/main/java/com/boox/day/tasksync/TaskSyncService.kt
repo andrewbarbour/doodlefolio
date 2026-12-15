@@ -13,6 +13,9 @@ internal interface TaskSyncService {
     /** Priority and reminder time sync too ([TaskExtras]): CalDAV and To Do yes, Google Tasks no (owner decision 67). */
     val carriesExtras: Boolean get() = false
 
+    /** It keeps a task's notes ([RemoteTaskState.notes]; Google Tasks). */
+    val carriesNotes: Boolean get() = false
+
     /**
      * The part of a tablet priority the service keeps: what is compared with the copy's and recorded
      * as synced. To Do keeps only A, its star (owner decision 80), so B and C stay on the tablet and a
@@ -120,7 +123,9 @@ internal data class RemoteTaskState(
      */
     val rolledOver: Boolean = false,
     /** After [TaskSyncService.moveToList]: the copy it replaces, which may still be there ([RemoteTask.oldCopyLeft]). */
-    val oldCopyLeft: String? = null
+    val oldCopyLeft: String? = null,
+    /** The notes ("" for none) where the service carries them ([TaskSyncService.carriesNotes]); else null. */
+    val notes: String? = null
 )
 
 /**
@@ -145,7 +150,9 @@ internal data class OutgoingTask(
     /** True when a prior create attempt started without committing its local sync link. */
     val createRetry: Boolean = false,
     /** Already-linked remote IDs in this list, used to avoid adopting an unrelated identical task on Google retry. */
-    val knownRemoteIds: Set<String> = emptySet()
+    val knownRemoteIds: Set<String> = emptySet(),
+    /** The notes ("" for none) for a service that carries them; null: not sent. */
+    val notes: String? = null
 )
 
 internal data class RemoteTask(
@@ -171,7 +178,9 @@ internal data class RemoteTask(
      * the outbox, retried until certain, and never taken as a new task meanwhile; changed since it
      * was copied, it stays ([TaskSyncServiceException.LeftCopyChanged]).
      */
-    val oldCopyLeft: String? = null
+    val oldCopyLeft: String? = null,
+    /** The notes as the service keeps them ("" for none); null: it doesn't carry notes. */
+    val notes: String? = null
 )
 
 /** Failures a service reports so the sender can react; anything else is retried with growing waits. */

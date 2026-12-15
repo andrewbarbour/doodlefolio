@@ -120,6 +120,7 @@ class GoogleTasksProviderTest {
                                     "status" -> task.status = text
                                     "due" -> task.due = text
                                     "completed" -> task.completed = text
+                                    "notes" -> task.notes = text
                                 }
                             }
                             task.setUpdated(tick())
@@ -254,7 +255,7 @@ class GoogleTasksProviderTest {
         assertEquals("midnight UTC: no time zone moves the day", "2026-11-02T00:00:00.000Z", body["due"].asString)
         assertFalse("notes are never sent", body.has("notes"))
         val created = google.tasks.getValue(LIST).getValue(remote.remoteId)
-        assertEquals(RemoteTask(LIST, created.id, created.updated, "Buy milk"), remote)
+        assertEquals(RemoteTask(LIST, created.id, created.updated, "Buy milk", notes = ""), remote)
     }
 
     @Test
@@ -289,6 +290,50 @@ class GoogleTasksProviderTest {
         assertEquals("""{"status":"completed"}""", google.bodies.single().toString())
         assertEquals("written on the phone", copy.notes)
         assertEquals(copy.updated, remote.version)
+    }
+
+    @Test
+    fun `notes go only when they changed on the tablet, and clearing them clears Google's`() = runBlocking<Unit> {
+        val copy = google.task(LIST, "r", "Call mom") { due = "2026-11-02T00:00:00.000Z"; notes = "old" }
+
+        val changed = provider.upsert(outgoing(notes = "new words"), linkTo(copy, syncedNotes = "old"))
+        assertEquals("""{"notes":"new words"}""", google.bodies.single().toString())
+        assertEquals("new words", changed.notes)
+
+        google.bodies.clear()
+        provider.upsert(outgoing(notes = ""), linkTo(copy, syncedNotes = "new words"))
+        assertEquals("""{"notes":null}""", google.bodies.single().toString())
+        assertEquals(null, copy.notes)
+    }
+
+    @Test
+    fun `unchanged notes send nothing`() = runBlocking<Unit> {
+        val copy = google.task(LIST, "r", "Call mom") { due = "2026-11-02T00:00:00.000Z"; notes = "same" }
+
+        val remote = provider.upsert(outgoing(notes = "same"), linkTo(copy, syncedNotes = "same"))
+
+        assertEquals(listOf("GET lists/$LIST/tasks/r"), google.requests)
+        assertEquals("same", remote.notes)
+    }
+
+    @Test
+    fun `a link from before notes synced never clears Google's notes, and leaves them unknown`() = runBlocking<Unit> {
+        val copy = google.task(LIST, "r", "Call mom") { due = "2026-11-02T00:00:00.000Z"; notes = "written on the phone" }
+
+        val remote = provider.upsert(outgoing(completed = true, notes = ""), linkTo(copy))
+
+        assertEquals("""{"status":"completed"}""", google.bodies.single().toString())
+        assertEquals("written on the phone", copy.notes)
+        assertEquals(null, remote.notes)  // so the next merge brings them in
+    }
+
+    @Test
+    fun `a new task is created with its notes, and a pull reads them`() = runBlocking<Unit> {
+        val created = provider.upsert(outgoing(notes = "bring the receipt"), null)
+        assertEquals("bring the receipt", created.notes)
+
+        val read = provider.changes(LIST, null).tasks.single()
+        assertEquals("bring the receipt", read.notes)
     }
 
     @Test
@@ -451,19 +496,22 @@ class GoogleTasksProviderTest {
         title: String = "Call mom",
         completed: Boolean = false,
         dueDay: String? = "2026-11-02",
-        parentRemoteId: String? = null
-    ) = OutgoingTask("t-1", LIST, title, completed, dueDay, parentRemoteId)
+        parentRemoteId: String? = null,
+        notes: String? = null
+    ) = OutgoingTask("t-1", LIST, title, completed, dueDay, parentRemoteId, notes = notes)
 
     /** The link as the last sync left it: the copy as it is now. */
     private fun linkTo(
         copy: Task,
         title: String = "Call mom",
         completed: Boolean = false,
-        parentRemoteId: String? = null
+        parentRemoteId: String? = null,
+        syncedNotes: String? = null
     ) = TaskSyncLink(
         taskId = "t-1", provider = TaskSyncProvider.GOOGLE_TASKS, accountEmail = "me@gmail.com", listId = LIST,
         remoteId = copy.id, remoteVersion = copy.updated, syncedTitle = title, syncedCompleted = completed,
-        syncedDueDay = "2026-11-02", syncedParentRemoteId = parentRemoteId, remoteUndated = false, syncedAt = 1
+        syncedDueDay = "2026-11-02", syncedParentRemoteId = parentRemoteId, remoteUndated = false, syncedAt = 1,
+        syncedNotes = syncedNotes
     )
 
     private inline fun <reified E : Exception> assertFails(block: () -> Unit): E {

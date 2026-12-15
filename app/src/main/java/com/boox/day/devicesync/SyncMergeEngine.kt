@@ -133,6 +133,7 @@ object SyncMergeEngine {
             parentSyncTaskId = pick("parentSyncTaskId", local.parentSyncTaskId, remote.parentSyncTaskId),
             dueDay = pick("dueDay", local.dueDay, remote.dueDay),
             reminderMinuteOfDay = pick("reminderMinuteOfDay", local.reminderMinuteOfDay, remote.reminderMinuteOfDay),
+            notes = pick("notes", local.notes, remote.notes),
             estimatedMinutes = pick("estimatedMinutes", local.estimatedMinutes, remote.estimatedMinutes),
             migrationCount = if (rolloverWinsRemote) remote.migrationCount else local.migrationCount,
             originalDate = if (rolloverWinsRemote) remote.originalDate else local.originalDate,

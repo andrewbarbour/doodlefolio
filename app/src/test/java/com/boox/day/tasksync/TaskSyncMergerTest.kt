@@ -473,6 +473,53 @@ class TaskSyncMergerTest {
         assertEquals("B" to 8 * 60 + 30, tasks.getById(id)!!.let { it.priority to it.reminderMinuteOfDay })
     }
 
+    // ── Notes (Google Tasks, DB v38) ──
+
+    @Test
+    fun notesAlreadyInGoogleComeInForALinkFromBeforeNotesSynced() = runBlocking {
+        val id = synced(row = 0, text = "Call mom", remoteId = "r-1")
+
+        assertEquals(TaskSyncMerger.Result.APPLIED, merger.merge(remote("r-1", "Call mom").copy(notes = "Ask about Sunday")))
+
+        assertEquals("Ask about Sunday", tasks.getById(id)!!.notes)
+        assertEquals("Ask about Sunday", sync.getLink(id)!!.syncedNotes)
+        assertNothingWaits()
+    }
+
+    @Test
+    fun notesChangedOrClearedInGoogleChangeTheTablets() = runBlocking {
+        val id = synced(row = 0, text = "Call mom", remoteId = "r-1")
+        merger.merge(remote("r-1", "Call mom").copy(notes = "Ask about Sunday"))
+
+        merger.merge(remote("r-1", "Call mom", version = "v3").copy(notes = "Ask about Saturday"))
+        assertEquals("Ask about Saturday", tasks.getById(id)!!.notes)
+
+        merger.merge(remote("r-1", "Call mom", version = "v4").copy(notes = ""))
+        assertNull(tasks.getById(id)!!.notes)
+        assertNothingWaits()
+    }
+
+    @Test
+    fun notesWrittenOnTheTabletAreSent() = runBlocking {
+        val id = synced(row = 0, text = "Call mom", remoteId = "r-1")
+        merger.merge(remote("r-1", "Call mom").copy(notes = ""))
+
+        repo.setTaskNotes(id, "Bring the photos")
+        TaskSyncScanner(db) { { true } }.scan(now, DAY)
+
+        assertEquals(listOf(TaskSyncOp.UPSERT to id), sync.getOutbox().map { it.op to it.taskId })
+    }
+
+    @Test
+    fun aServiceWithoutNotesNeverTouchesTheTablets() = runBlocking {
+        val id = synced(row = 0, text = "Call mom", remoteId = "r-1") { repo.setTaskNotes(it, "Bring the photos") }
+
+        merger.merge(remote("r-1", "Call mom"))  // notes null: not carried
+
+        assertEquals("Bring the photos", tasks.getById(id)!!.notes)
+        assertNothingWaits()
+    }
+
     // ── Helpers ──
 
     /** A task on [DAY] linked as the sender leaves it after a send (version "v1"). */

@@ -952,6 +952,7 @@ private fun BackupTask.toEntity() = Task(
     // v4 files carry dueDay; <= v3 files carry epoch-ms dueDate (converted in this zone)
     dueDay = dueDay ?: TaskDueDates.fromMillis(dueDate),
     reminderMinuteOfDay = reminderMinuteOfDay,
+    notes = notes,
     templateId = templateId,
     syncTaskId = syncTaskId,
     createdAt = Date(createdAt),
@@ -979,7 +980,8 @@ private fun BackupTaskSyncLink.toEntity() = TaskSyncLink(
     keptOnTablet = keptOnTablet,
     keptReason = keptReason,
     syncedPriority = syncedPriority,
-    syncedReminder = syncedReminder
+    syncedReminder = syncedReminder,
+    syncedNotes = syncedNotes
 )
 
 private fun BackupStroke.toEntity() = Stroke(

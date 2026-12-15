@@ -39,7 +39,7 @@ import java.time.format.DateTimeFormatter
  *   Google's own apps are hidden, and Google's docs disagree on showHidden's default.
  * - **Sending:** a new task is inserted (under its parent); an update first reads the copy and
  *   stops with [TaskSyncServiceException.RemoteChanged] if it changed in Google since the last sync,
- *   then patches only the fields that changed on the tablet (notes are never touched), and moves
+ *   then patches only the fields that changed on the tablet (notes too, since Dec 2026), and moves
  *   it for a new parent. A delete of a copy already gone counts as done.
  * - **Errors:** a refused token or 401 means "sign in again"; rate limits, 429 and 503 mean "busy"
  *   (Google's Retry-After when it sends one); no connection, or a reply lost on the way, means
@@ -55,6 +55,9 @@ internal class GoogleTasksProvider(
 ) : TaskSyncService {
 
     override val provider: String = TaskSyncProvider.GOOGLE_TASKS
+
+    /** Google keeps a task's notes ("details" in its apps) and BooxDay syncs them (Dec 2026, DB v38). */
+    override val carriesNotes: Boolean = true
 
     override suspend fun lists(): List<RemoteList> = call {
         val lists = mutableListOf<RemoteList>()
@@ -189,6 +192,7 @@ internal class GoogleTasksProvider(
             .setTitle(titleFor(task.title))
             .setStatus(statusFor(task.completed))
             .setDue(task.dueDay?.let(::dueFor))
+        task.notes?.takeIf { it.isNotEmpty() }?.let { body.setNotes(notesFor(it)) }
         val request = tasks.tasks().insert(task.listId, body)
         task.parentRemoteId?.let { request.setParent(it) }
         val created = onParentOrList(task.listId) { request.execute() }
@@ -244,6 +248,19 @@ internal class GoogleTasksProvider(
             patch.setDue(task.dueDay?.let(::dueFor) ?: Data.NULL_STRING)
             patched = true
         }
+        // Notes: only when they changed on the tablet since they were last synced. A link from
+        // before notes synced (syncedNotes null) sends them only when the tablet has some that
+        // differ, so notes already in Google are never cleared by a tablet that hasn't read them yet
+        var notesSent = false
+        task.notes?.let { ours ->
+            val sent = notesFor(ours)
+            val changed = link.syncedNotes?.let { sent != it } ?: (sent.isNotEmpty() && sent != before.notes.orEmpty())
+            if (changed) {
+                patch.setNotes(sent.ifEmpty { Data.NULL_STRING })
+                patched = true
+                notesSent = true
+            }
+        }
 
         var after = before
         if (patched) after = onTask(listId) { tasks.tasks().patch(listId, remoteId, patch).execute() }
@@ -253,7 +270,10 @@ internal class GoogleTasksProvider(
             task.parentRemoteId?.let { move.setParent(it) }
             after = onParentOrList(listId) { move.execute() }
         }
-        return remoteTaskOf(listId, after)
+        // Notes not synced yet and not sent now: still unknown (null), so the next merge brings
+        // Google's in rather than taking them as already on the tablet
+        val notesKnown = link.syncedNotes != null || notesSent
+        return remoteTaskOf(listId, after).let { if (notesKnown) it else it.copy(notes = null) }
     }
 
     // ── Google's answers ──
@@ -381,10 +401,17 @@ internal class GoogleTasksProvider(
             parentRemoteId = task.parent,
             deleted = task.deleted == true,
             version = task.updated,
-            modifiedAt = task.updated?.let(::instantOf)?.toEpochMilli()
+            modifiedAt = task.updated?.let(::instantOf)?.toEpochMilli(),
+            notes = task.notes.orEmpty()
         )
 
-        private fun remoteTaskOf(listId: String, task: Task) = RemoteTask(listId, task.id, task.updated, task.title)
+        private fun remoteTaskOf(listId: String, task: Task) =
+            RemoteTask(listId, task.id, task.updated, task.title, notes = task.notes.orEmpty())
+
+        /** Google keeps at most 8,192 characters of notes. */
+        internal fun notesFor(text: String): String = text.take(MAX_NOTES)
+
+        private const val MAX_NOTES = 8192
 
         private const val STATUS_COMPLETED = "completed"
         private const val STATUS_NEEDS_ACTION = "needsAction"

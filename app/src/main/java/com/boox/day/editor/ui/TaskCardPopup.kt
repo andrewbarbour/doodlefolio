@@ -23,7 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Divider
 import androidx.compose.material.Icon
+import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
+import androidx.compose.material.TextFieldDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -80,7 +82,7 @@ import java.util.Locale
 enum class TaskCardScreen(val title: String) {
     Main(""), Text("Text"), Due("Due date"), Reminder("Reminder"), ReminderTime("Reminder time"),
     Repeat("Repeat"), RepeatStart("Repeat starts"), RepeatEnd("Repeat ends"), Subtasks("Subtasks"),
-    List("Task list");
+    List("Task list"), Notes("Notes");
 
     /** Where Back goes; null on the main list (Back closes the card). */
     val parent: TaskCardScreen?
@@ -145,7 +147,9 @@ class TaskCardActions(
     /** "Move", or "Copy" for subtasks (they move with their parent). */
     val moveLabel: String = "Move",
     /** Move the task to that Google Tasks list (its subtasks along); null: can't be changed. */
-    val onListChange: ((String) -> Unit)? = null
+    val onListChange: ((String) -> Unit)? = null,
+    /** Save the task's notes (synced with Google Tasks' notes); null hides the Notes line. */
+    val onSaveNotes: ((String) -> Unit)? = null
 )
 
 @Composable
@@ -290,6 +294,7 @@ fun TaskCardContent(
                     reason = if (picked == null) "Tap a day first." else "Pick a day on or after the start.")
             }
             TaskCardScreen.List -> data.list?.let { ListScreen(it, subtitle, go, actions) }
+            TaskCardScreen.Notes -> NotesScreen(task, subtitle, go, actions)
             TaskCardScreen.Subtasks -> {
                 Header(screen.title, subtitle)
                 Body {
@@ -341,6 +346,10 @@ private fun MainList(
     }
     val taskDay = TaskDueDates.toLocalDate(task.dayDate) ?: today
     ValueLine("Repeat", data.template?.let { taskRepeatLabel(it, taskDay) } ?: "Off") { go(TaskCardScreen.Repeat) }
+    if (actions.onSaveNotes != null) {
+        val notes = task.notes?.trim()?.takeIf { it.isNotEmpty() }
+        ValueLine("Notes", notes?.lineSequence()?.first() ?: "None") { go(TaskCardScreen.Notes) }
+    }
     if (data.subtasks.isNotEmpty() || actions.onBreakDown != null) {
         val done = data.subtasks.count { it.done }
         ValueLine("Subtasks", if (data.subtasks.isEmpty()) "None" else "${data.subtasks.size}, $done done") {
@@ -779,3 +788,39 @@ private fun formatHour(hour: Int): String =
 private fun formatMinuteOfDay(minuteOfDay: Int): String =
     LocalTime.of(minuteOfDay / 60, minuteOfDay % 60)
         .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault()))
+
+/**
+ * The task's notes (Dec 2026): typed details, synced with the notes Google Tasks keeps for the task
+ * ("details" in Google's apps). Save keeps them; Back leaves them as they were.
+ */
+@Composable
+private fun ColumnScope.NotesScreen(task: Task, subtitle: String, go: (TaskCardScreen) -> Unit, actions: TaskCardActions) {
+    val saved = task.notes.orEmpty()
+    var text by remember(task.id) { mutableStateOf(saved) }
+    Header(TaskCardScreen.Notes.title, subtitle)
+    Body {
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it.take(NOTES_MAX) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
+            placeholder = { Text("Details, links, anything to remember", color = EInkTheme.TextField.hintColor) },
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = EInkTheme.Typography.bodyLarge),
+            colors = TextFieldDefaults.outlinedTextFieldColors(
+                textColor = EInkTheme.TextField.textColor,
+                backgroundColor = EInkTheme.ModernDialog.background,
+                cursorColor = EInkTheme.Colors.primary,
+                focusedBorderColor = EInkTheme.TextField.focusedBorderColor,
+                unfocusedBorderColor = EInkTheme.TextField.borderColor
+            )
+        )
+    }
+    val changed = text.trim() != saved.trim()
+    Footer2(
+        { go(TaskCardScreen.Main) }, "Back",
+        { if (changed) { actions.onSaveNotes?.invoke(text.trim()); go(TaskCardScreen.Main) } },
+        "Save", enabled = changed, reason = "Change the notes first."
+    )
+}
+
+/** Google Tasks keeps at most 8,192 characters of notes. */
+private const val NOTES_MAX = 8192

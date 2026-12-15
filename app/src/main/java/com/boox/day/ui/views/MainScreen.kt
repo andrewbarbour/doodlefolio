@@ -6066,6 +6066,13 @@ private fun PersistentCanvasHost(
                                     snackManager.displaySnack(SnackConf(text = message, duration = SnackConf.DURATION_STANDARD))
                                 }
                             }
+                        },
+                        // Notes (Dec 2026): typed details, synced with Google Tasks' notes by the change watcher
+                        onSaveNotes = { notes ->
+                            taskCard = card.copy(task = cardTask.copy(notes = notes.takeIf { it.isNotBlank() }))
+                            scope.launch(Dispatchers.IO) {
+                                appRepository.taskRepository.setTaskNotes(cardTask.id, notes)
+                            }
                         }
                     )
                 )

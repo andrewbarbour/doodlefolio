@@ -201,6 +201,8 @@ internal class TaskSyncSender(
         val dueDay = if (staysUndated) null else TaskSyncRules.dueDay(task)
         // Priority and reminder only where the service carries them (a CalDAV list)
         val extras = if (service.carriesExtras) TaskSyncRules.extras(task, dueDay) else null
+        // Notes only where the service keeps them (Google Tasks)
+        val notes = if (service.carriesNotes) TaskSyncRules.notes(task) else null
 
         // The service compares the parent with the tablet's last sent one (owner decision 24)
         val asLinked = if (leavingParent != null) current?.copy(syncedParentRemoteId = leavingParent) else current
@@ -225,7 +227,8 @@ internal class TaskSyncSender(
                     extras = extras,
                     createOpId = createOpId,
                     createRetry = createRetry,
-                    knownRemoteIds = knownRemoteIds
+                    knownRemoteIds = knownRemoteIds,
+                    notes = notes
                 ),
                 asLinked
             )
@@ -267,6 +270,7 @@ internal class TaskSyncSender(
                         syncedTitle = keptTitle, syncedCompleted = task.isCompleted, syncedDueDay = dueDay ?: task.dayDate,
                         syncedParentRemoteId = parentRemoteId, remoteParentId = serviceParent, contentHash = sentHash,
                         remoteUndated = staysUndated, syncedPriority = keptPriority, syncedReminder = extras?.reminderMinute,
+                        syncedNotes = remote.notes,
                         syncedAt = now
                     )
                 )
@@ -275,7 +279,7 @@ internal class TaskSyncSender(
                 sync.updateSyncedLink(
                     task.id, remote.listId, remote.remoteId, remote.version, keptTitle, task.isCompleted,
                     dueDay ?: task.dayDate, parentRemoteId, serviceParent, sentHash, staysUndated,
-                    keptPriority, extras?.reminderMinute, now
+                    keptPriority, extras?.reminderMinute, remote.notes, now
                 )
                 // The copy it replaces may still be there: deleted later, retried until certain
                 if (current != null) remote.oldCopyLeft?.let { queueDelete(task.id, current.listId, it, now) }

@@ -197,6 +197,8 @@ data class BackupTask(
     val dueDay: String? = null,
     // v5 addition: own reminder time, minutes after midnight (null = default)
     val reminderMinuteOfDay: Int? = null,
+    // Added Dec 2026 (DB v38), format number unchanged: the task's notes; missing from older files
+    val notes: String? = null,
     // Added Dec 2026, format number unchanged: which task this is on every tablet of Multi-Device
     // Sync (null: it never had one, or a file from before). Without it a restored task came back as
     // a new task, and a sync after the restore left each task twice on every tablet.
@@ -228,7 +230,9 @@ data class BackupTaskSyncLink(
     val keptReason: String? = null,
     // DB v33 additions (CalDAV task lists): missing from older backups, where nothing carried them
     val syncedPriority: String? = null,
-    val syncedReminder: Int? = null
+    val syncedReminder: Int? = null,
+    // DB v38: notes last synced with Google Tasks; missing from older backups
+    val syncedNotes: String? = null
 )
 
 // ========== Recurring Tasks (v3) ==========

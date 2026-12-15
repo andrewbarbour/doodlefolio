@@ -409,6 +409,7 @@ class ExportService(
         templateId = templateId,
         dueDay = dueDay,
         reminderMinuteOfDay = reminderMinuteOfDay,
+        notes = notes,
         syncTaskId = syncTaskId
     )
 
@@ -450,7 +451,8 @@ class ExportService(
         keptOnTablet = keptOnTablet,
         keptReason = keptReason,
         syncedPriority = syncedPriority,
-        syncedReminder = syncedReminder
+        syncedReminder = syncedReminder,
+        syncedNotes = syncedNotes
     )
 
     private fun Stroke.toBackup() = BackupStroke(

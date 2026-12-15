@@ -134,6 +134,11 @@ data class Task(
     @androidx.room.ColumnInfo(defaultValue = "NULL")
     val reminderMinuteOfDay: Int? = null,
 
+    // Notes typed for the task (v38): the details a task service keeps with it (Google Tasks' notes).
+    // null or blank = none.
+    @androidx.room.ColumnInfo(defaultValue = "NULL")
+    val notes: String? = null,
+
     // Stable logical ID for Multi-Device Sync (v36): NULL for empty slots, UUIDv4 or "rec:<templateId>:<dayDate>"
     @androidx.room.ColumnInfo(defaultValue = "NULL")
     val syncTaskId: String? = null,
@@ -444,7 +449,7 @@ interface TaskDao {
     fun deleteUnplacedInkOf(syncTaskId: String)
 
     /** Use [clearTaskMetadata]. */
-    @Query("UPDATE task SET isCompleted = 0, priority = '', typedText = NULL, convertedText = NULL, recognizedText = NULL, parentTaskId = NULL, dueDate = NULL, dueDay = NULL, reminderMinuteOfDay = NULL, estimatedMinutes = NULL, migrationCount = 0, originalDate = NULL, lastMigratedAt = NULL, templateId = NULL, syncTaskId = NULL, updatedAt = :updatedAt WHERE id = :taskId")
+    @Query("UPDATE task SET isCompleted = 0, priority = '', typedText = NULL, convertedText = NULL, recognizedText = NULL, parentTaskId = NULL, dueDate = NULL, dueDay = NULL, reminderMinuteOfDay = NULL, notes = NULL, estimatedMinutes = NULL, migrationCount = 0, originalDate = NULL, lastMigratedAt = NULL, templateId = NULL, syncTaskId = NULL, updatedAt = :updatedAt WHERE id = :taskId")
     fun clearTaskMetadataRow(taskId: String, updatedAt: Date = Date())
 
     @Query("SELECT * FROM task WHERE syncTaskId = :syncTaskId LIMIT 1")
@@ -750,6 +755,10 @@ interface TaskDao {
     /** Per-task reminder time in minutes after midnight; null = the shared default (v28). */
     @Query("UPDATE task SET reminderMinuteOfDay = :minuteOfDay, updatedAt = :updatedAt WHERE id = :taskId")
     fun setReminderMinuteOfDay(taskId: String, minuteOfDay: Int?, updatedAt: Date = Date())
+
+    /** The task's notes (v38); null = none. */
+    @Query("UPDATE task SET notes = :notes, updatedAt = :updatedAt WHERE id = :taskId")
+    fun setNotes(taskId: String, notes: String?, updatedAt: Date = Date())
 
     /**
      * Get total estimated minutes for incomplete tasks on a date.
@@ -1119,6 +1128,7 @@ class TaskRepository(internal val context: Context) {
         taskDao.updateRolloverTracking(targetTaskId, source.migrationCount, source.originalDate, source.lastMigratedAt)
         taskDao.setTemplateId(targetTaskId, if (keepTemplateLink) source.templateId else null)
         taskDao.setReminderMinuteOfDay(targetTaskId, source.reminderMinuteOfDay)
+        taskDao.setNotes(targetTaskId, source.notes)
         // Due date moves with the task, also to another day (T11), and its reminder follows (T12).
         // A task due on its own day stays due on its day (owner, 31 Oct 2026; task sync sends it)
         val targetDay = if (source.dueDay != null && source.dueDay == source.dayDate) taskDao.getDayDateById(targetTaskId) else null
@@ -3047,6 +3057,7 @@ class TaskRepository(internal val context: Context) {
         // The task's own reminder time goes too, before the due day (whose write schedules the
         // reminder): without it the new row fell back to the default time (Dec 2026)
         taskDao.setReminderMinuteOfDay(targetTaskId, fresh.reminderMinuteOfDay)
+        taskDao.setNotes(targetTaskId, fresh.notes)
         writeDueDay(targetTaskId, fresh.dueDay)
         if (fresh.dueDay != null) afterCommit { cancelTaskNotification(fresh.id) }
         // Task sync: the new parent row is the original task, so its synced copy goes with it
@@ -3094,6 +3105,17 @@ class TaskRepository(internal val context: Context) {
         val task = taskDao.getById(taskId) ?: return
         cancelTaskNotification(taskId)
         if (task.dueDay != null) scheduleTaskNotificationIfEnabled(task)
+        invalidateTaskCache(task.dayDate)
+        _taskChanged.tryEmit(task.dayDate)
+    }
+
+    /**
+     * Sets this task's notes (Dec 2026, v38): the details Google Tasks keeps with it, synced both
+     * ways. Blank counts as none and is stored as null.
+     */
+    fun setTaskNotes(taskId: String, notes: String?) {
+        taskDao.setNotes(taskId, notes?.takeIf { it.isNotBlank() })
+        val task = taskDao.getById(taskId) ?: return
         invalidateTaskCache(task.dayDate)
         _taskChanged.tryEmit(task.dayDate)
     }
@@ -4730,6 +4752,7 @@ class TaskRepository(internal val context: Context) {
                         // always moves with the row (search/AI/Convert keep working on moved ink).
                         taskDao.setRecognizedTextById(targetTask.id, sourceTask.recognizedText)
                         taskDao.setReminderMinuteOfDay(targetTask.id, sourceTask.reminderMinuteOfDay)
+                        taskDao.setNotes(targetTask.id, sourceTask.notes)
 
                         // SMART DUE DATE COPY: Only preserve if target date <= due date
                         if (sourceTask.dueDay != null) {
@@ -5020,6 +5043,7 @@ class TaskRepository(internal val context: Context) {
                     // always moves with the row (search/AI/Convert keep working on moved ink).
                     taskDao.setRecognizedTextById(targetTask.id, sourceTask.recognizedText)
                     taskDao.setReminderMinuteOfDay(targetTask.id, sourceTask.reminderMinuteOfDay)
+                    taskDao.setNotes(targetTask.id, sourceTask.notes)
 
                     // SMART DUE DATE COPY: Only preserve if target date <= due date
                     if (sourceTask.dueDay != null) {
@@ -5204,6 +5228,7 @@ class TaskRepository(internal val context: Context) {
                     // always moves with the row (search/AI/Convert keep working on moved ink).
                     taskDao.setRecognizedTextById(targetTask.id, sourceTask.recognizedText)
                     taskDao.setReminderMinuteOfDay(targetTask.id, sourceTask.reminderMinuteOfDay)
+                    taskDao.setNotes(targetTask.id, sourceTask.notes)
 
                     // SMART DUE DATE COPY: Only preserve if target date <= due date
                     if (sourceTask.dueDay != null) {
@@ -5819,7 +5844,7 @@ class TaskRepository(internal val context: Context) {
                     if (source != null) {
                         if (!source.stillMatches(row)) return@inTransaction false
                     } else if (row.occupied || current.syncTaskId != null || current.templateId != null ||
-                        current.dueDay != null || current.reminderMinuteOfDay != null || taskDao.hasChildren(id)
+                        current.dueDay != null || current.reminderMinuteOfDay != null || !current.notes.isNullOrBlank() || taskDao.hasChildren(id)
                     ) return@inTransaction false
                     val target = targets[id]
                     if (target != null && (current.taskPageIndex != target.targetPageIndex ||

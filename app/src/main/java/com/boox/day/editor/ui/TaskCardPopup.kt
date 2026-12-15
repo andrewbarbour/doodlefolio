@@ -250,7 +250,9 @@ fun TaskCardContent(
     InterceptPlatformTextInput(typing.imeBlocker) {
     Column(
         modifier = modifier
-            .widthIn(max = EInkTheme.PopupOverlay.width)
+            // 30% wider than other popups (15 Dec 2026), so the keyboard keys are wider; narrow screens
+            // still cap it at the screen width less the 16dp margins
+            .widthIn(max = EInkTheme.PopupOverlay.width * 1.3f)
             .fillMaxWidth()
             .heightIn(max = maxHeight)
             .background(EInkTheme.ModernDialog.background, RoundedCornerShape(EInkTheme.ModernDialog.cornerRadius))

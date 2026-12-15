@@ -29,6 +29,7 @@ import androidx.compose.material.TextFieldDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -39,6 +40,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -796,13 +799,32 @@ private fun formatMinuteOfDay(minuteOfDay: Int): String =
 @Composable
 private fun ColumnScope.NotesScreen(task: Task, subtitle: String, go: (TaskCardScreen) -> Unit, actions: TaskCardActions) {
     val saved = task.notes.orEmpty()
-    var text by remember(task.id) { mutableStateOf(saved) }
+    var field by remember(task.id) { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(saved)) }
+    val text = field.text
+    var focused by remember { mutableStateOf(false) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     Header(TaskCardScreen.Notes.title, subtitle)
     Body {
+        // Calendar button (15 Dec 2026): types today's date as "2026.12.14 - " at the cursor, for dated notes
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Box(
+                Modifier.size(EInkTheme.Global.touchTarget).noRippleClickable {
+                    field = stampNotes(field, focused, LocalDate.now())
+                    if (!focused) runCatching { focus.requestFocus() }
+                },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    androidx.compose.material.icons.Icons.Default.CalendarToday, contentDescription = "Insert today's date",
+                    tint = EInkTheme.Colors.primary, modifier = Modifier.size(28.dp)
+                )
+            }
+        }
         OutlinedTextField(
-            value = text,
-            onValueChange = { text = it.take(NOTES_MAX) },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
+            value = field,
+            onValueChange = { field = it.copy(text = it.text.take(NOTES_MAX)) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp)
+                .focusRequester(focus).onFocusChanged { focused = it.isFocused },
             placeholder = { Text("Details, links, anything to remember", color = EInkTheme.TextField.hintColor) },
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = EInkTheme.Typography.bodyLarge),
             colors = TextFieldDefaults.outlinedTextFieldColors(
@@ -820,6 +842,26 @@ private fun ColumnScope.NotesScreen(task: Task, subtitle: String, go: (TaskCardS
         { if (changed) { actions.onSaveNotes?.invoke(text.trim()); go(TaskCardScreen.Main) } },
         "Save", enabled = changed, reason = "Change the notes first."
     )
+}
+
+/**
+ * Puts "yyyy.MM.dd - " for [day] into the notes: at the cursor (replacing any selection) when the
+ * field has focus, otherwise on a new line at the end. The cursor ends up after the stamp.
+ */
+internal fun stampNotes(
+    value: androidx.compose.ui.text.input.TextFieldValue, focused: Boolean, day: LocalDate
+): androidx.compose.ui.text.input.TextFieldValue {
+    val stamp = day.format(DateTimeFormatter.ofPattern("yyyy.MM.dd")) + " - "
+    val old = value.text
+    val (start, end, insert) = if (focused) {
+        Triple(value.selection.min.coerceIn(0, old.length), value.selection.max.coerceIn(0, old.length), stamp)
+    } else {
+        val newline = if (old.isEmpty() || old.endsWith("\n")) "" else "\n"
+        Triple(old.length, old.length, newline + stamp)
+    }
+    val text = (old.substring(0, start) + insert + old.substring(end)).take(NOTES_MAX)
+    val cursor = (start + insert.length).coerceAtMost(text.length)
+    return androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(cursor))
 }
 
 /** Google Tasks keeps at most 8,192 characters of notes. */

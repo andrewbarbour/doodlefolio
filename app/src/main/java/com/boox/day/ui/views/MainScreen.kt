@@ -1384,8 +1384,12 @@ fun MainScreen(
     LaunchedEffect(Unit) {
         val hasPerm = hasFilePermission(context)
         val isAlreadyScanning = GlobalAppSettings.isBooxNotesScanning
+        // No BOOX Notes storage on this tablet (Dec 2026, TCL): nothing to scan, and no error to show at start
+        val hasBooxNotes = withContext(Dispatchers.IO) {
+            runCatching { java.io.File(com.boox.day.booxnotes.BooxNative.KSYNC_BASE_PATH).isDirectory }.getOrDefault(false)
+        }
         Log.d("BooxScanDebug", "Startup Boox scan check: hasPerm=$hasPerm, isAlreadyScanning=$isAlreadyScanning")
-        if (hasPerm && !isAlreadyScanning) {
+        if (hasPerm && hasBooxNotes && !isAlreadyScanning) {
             Log.d("BooxScanDebug", "Setting isBooxNotesScanning=true")
             GlobalAppSettings.setBooxNotesScanning(true)
             try {

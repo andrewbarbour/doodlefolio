@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -141,7 +143,7 @@ private fun WeekHeader(
     onClose: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().height(spec.headerDp.dp).padding(horizontal = 4.dp),
+        Modifier.fillMaxWidth().height(spec.headerDp.dp).padding(start = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         val iconSize = if (spec.singleColumn) 30.dp else 28.dp
@@ -187,7 +189,37 @@ private fun WeekHeader(
                     .padding(horizontal = if (spec.singleColumn) 8.dp else 12.dp, vertical = 12.dp)
             )
         }
-        HeaderIcon(Icons.Default.Close, "Close", onClose, iconSize)
+        CloseButton(onClose, words = !spec.singleColumn, iconSize = iconSize)
+    }
+}
+
+/**
+ * Close the Week page (Dec 2026): it was a 44 dp icon in the corner and often missed. Now the whole
+ * header height and a wide strip at the right edge close it, framed with the word so it shows as
+ * one button.
+ */
+@Composable
+private fun CloseButton(onClick: () -> Unit, words: Boolean, iconSize: androidx.compose.ui.unit.Dp) {
+    Box(
+        Modifier
+            .fillMaxHeight()
+            .width(if (words) 120.dp else 76.dp)
+            .noRippleClickable(onClick = onClick)
+            .semantics { contentDescription = "Close" }
+            .padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            Modifier.fillMaxSize().border(1.5.dp, Ink, RoundedCornerShape(6.dp)),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.Close, contentDescription = null, tint = Ink, modifier = Modifier.size(iconSize))
+            if (words) {
+                Spacer(Modifier.width(4.dp))
+                Text("Close", fontSize = EInkTheme.Typography.bodyLarge, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
+            }
+        }
     }
 }
 

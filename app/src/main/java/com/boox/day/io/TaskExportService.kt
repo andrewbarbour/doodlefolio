@@ -105,6 +105,19 @@ class TaskExportService(private val context: Context) {
     }
 
     /**
+     * One task as the Text export writes it with details, its subtasks under it (for emailing a
+     * task from its card, 16 Dec 2026). Null when the task is not saved.
+     */
+    fun taskReport(taskId: String): String? {
+        val task = taskRepository.getTaskById(taskId) ?: return null
+        val subtasks = taskRepository.getChildTasks(taskId)
+        return generateTextFormat(
+            listOf(task) + subtasks, TaskExportScope.SELECTED, canvasHeight = 0f,
+            includeDetails = true, dayDate = task.dayDate
+        )
+    }
+
+    /**
      * The tasks with something on them. The repository's check sees ink only on pages open this
      * session, so handwriting not read yet dropped out of This Month and All Tasks; [HandwrittenRows]
      * reads the saved ink of any page.

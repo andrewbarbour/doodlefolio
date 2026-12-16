@@ -1,45 +1,36 @@
 package com.boox.day.editor.ui
 
-/*
- * Share a task by email (15 Dec 2026): the share button at the task card's top right asks for an
- * address and a short introduction, then hands the email to the tablet's mail app, filled in. The
- * person sends it from there. Subject "Shared Task: <name>"; the body is the introduction, then the
- * task's details as the card shows them.
- */
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import com.boox.day.io.TaskExportService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-internal const val SHARE_INTRO_MAX = 500
-internal const val SHARE_EMAIL_MAX = 200
-
-/** The last addresses used, offered again on the next share (until the app restarts). */
-internal var lastShareEmail: String = ""
-
-internal fun taskShareSubject(taskName: String): String = "Shared Task: $taskName"
-
-/** The addresses typed, split at commas, semicolons or spaces; empty when any of them looks wrong. */
-internal fun shareRecipients(typed: String): List<String> {
-    val parts = typed.split(',', ';', ' ', '\n').map { it.trim() }.filter { it.isNotEmpty() }
-    return if (parts.isNotEmpty() && parts.all { EMAIL.matches(it) }) parts else emptyList()
-}
-
-private val EMAIL = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+/** Subject of an emailed task. */
+internal fun taskShareSubject(name: String) = "Shared Task: $name"
 
 /**
- * The email's body: [intro] (if any), a blank line, then one "Label: value" line per detail, the
- * subtasks as a checklist and the notes last.
+ * Email a task (16 Dec 2026): the share icon on the task card opens the mail app with a new message,
+ * subject "Shared Task: <name>", and as body the task as the Export window writes it with details
+ * (due, reminder, repeat, notes) and its subtasks. The person adds the address and sends it there.
  */
-internal fun taskShareBody(
-    intro: String,
-    details: List<Pair<String, String>>,
-    subtasks: List<TaskCardSubtask>,
-    notes: String?
-): String = buildString {
-    val opening = intro.trim()
-    if (opening.isNotEmpty()) append(opening).append("\n\n")
-    details.forEach { (label, value) -> append(label).append(": ").append(value).append('\n') }
-    if (subtasks.isNotEmpty()) {
-        append("\nSubtasks:\n")
-        subtasks.forEach { append(com.boox.day.io.SUBTASK_MARK).append(if (it.done) "[x] " else "[ ] ").append(it.words).append('\n') }
+internal suspend fun emailTask(context: Context, taskId: String, name: String) {
+    val body = withContext(Dispatchers.IO) {
+        runCatching { TaskExportService(context).taskReport(taskId) }.getOrNull()
+    } ?: name
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        putExtra(Intent.EXTRA_SUBJECT, taskShareSubject(name))
+        putExtra(Intent.EXTRA_TEXT, body)
+        // Only email apps, not every app that takes text
+        selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    val text = notes?.trim().orEmpty()
-    if (text.isNotEmpty()) append("\nNotes:\n").append(text).append('\n')
-}.trimEnd()
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "No email app is set up. Add an account in an email app, such as Gmail.", Toast.LENGTH_LONG).show()
+    }
+}

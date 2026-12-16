@@ -81,6 +81,7 @@ fun DrawingToolsButton(
                 Pen.BALLPEN, Pen.REDBALLPEN, Pen.GREENBALLPEN, Pen.BLUEBALLPEN -> R.drawable.stylus_pen_40px
                 Pen.FOUNTAIN -> R.drawable.stylus_fountain_pen_40px
                 Pen.MARKER -> R.drawable.stylus_highlighter_40px
+                Pen.HIGHLIGHTER -> R.drawable.stylus_highlighter_flat_40px
                 Pen.PENCIL -> R.drawable.stylus_pencil_40px
                 Pen.BRUSH -> R.drawable.stylus_brush_40px
             },
@@ -143,6 +144,17 @@ fun DrawingToolsButton(
                         selected = currentPen == Pen.MARKER,
                         onClick = {
                             pickedPen = Pen.MARKER
+                            showMenu = false
+                        }
+                    )
+
+                    // Highlighter (Dec 2026): overlaps keep one shade
+                    DrawingToolMenuItem(
+                        icon = R.drawable.stylus_highlighter_flat_40px,
+                        label = "Highlighter",
+                        selected = currentPen == Pen.HIGHLIGHTER,
+                        onClick = {
+                            pickedPen = Pen.HIGHLIGHTER
                             showMenu = false
                         }
                     )

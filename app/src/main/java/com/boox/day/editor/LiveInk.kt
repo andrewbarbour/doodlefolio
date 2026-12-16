@@ -142,7 +142,7 @@ internal class LiveInk(private val host: View, private val pendingPenLists: () -
                 canvas.save()
                 canvas.scale(trace.zoom, trace.zoom)
                 canvas.translate(-trace.scroll.x, -trace.scroll.y)
-                drawStroke(canvas, stroke, Offset.Zero)
+                drawStroke(canvas, stroke, Offset.Zero, live = true)
                 canvas.restore()
             }
         }

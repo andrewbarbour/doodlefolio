@@ -13,7 +13,9 @@ enum class Pen(val penName: String) {
     PENCIL("PENCIL"),
     BRUSH("BRUSH"),
     MARKER("MARKER"),
-    FOUNTAIN("FOUNTAIN");
+    FOUNTAIN("FOUNTAIN"),
+    /** Like the Marker, but overlapping strokes keep one shade (Dec 2026): see drawHighlighterStroke. */
+    HIGHLIGHTER("HIGHLIGHTER");
 
     companion object {
         fun fromString(name: String?): Pen {
@@ -32,6 +34,7 @@ fun penToStroke(pen: Pen): Int {
         Pen.BRUSH -> StrokeStyle.NEO_BRUSH
         Pen.MARKER -> StrokeStyle.MARKER
         Pen.FOUNTAIN -> StrokeStyle.FOUNTAIN
+        Pen.HIGHLIGHTER -> StrokeStyle.MARKER
     }
 }
 
@@ -44,3 +47,5 @@ data class PenSetting(
 )
 
 typealias NamedSettings = Map<String, PenSetting>
+/** The Marker and the Highlighter: wide see-through bands over the writing, never erasing or crossing out. */
+val Pen.isWideMarker: Boolean get() = this == Pen.MARKER || this == Pen.HIGHLIGHTER

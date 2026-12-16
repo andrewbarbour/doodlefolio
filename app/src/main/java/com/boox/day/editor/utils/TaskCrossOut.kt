@@ -45,7 +45,7 @@ object TaskCrossOut {
      * Content narrower than [minContentWidth] (e.g. a single letter being written) is ignored.
      */
     fun isCrossOut(line: Stroke, content: Extent, minContentWidth: Float): Boolean {
-        if (line.pen == Pen.MARKER) return false  // a highlighter over a word is a highlight
+        if (line.pen.isWideMarker) return false  // a highlighter over a word is a highlight
         val points = line.points
         if (points.size < 2) return false
         if (content.width < minContentWidth || content.height <= 0f) return false

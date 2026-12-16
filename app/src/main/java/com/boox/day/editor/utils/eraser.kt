@@ -115,7 +115,7 @@ fun handleScribbleToErase(
     firstPointTime: Long,
     strokeAllowed: (Stroke) -> Boolean = { true }
 ): Rect? {
-    if (pen == Pen.MARKER) return null // do not erase with highlighter
+    if (pen.isWideMarker) return null // do not erase with highlighter
     if (!GlobalAppSettings.current.scribbleToEraseEnabled) return null // scribble to erase is disabled
     if (touchPoints.size < MINIMUM_SCRIBBLE_POINTS) return null
     if (firstPointTime < currentLastStrokeEndTime + SCRIBBLE_TO_ERASE_GRACE_PERIOD_MS) return null // not enough time has passed since last stroke

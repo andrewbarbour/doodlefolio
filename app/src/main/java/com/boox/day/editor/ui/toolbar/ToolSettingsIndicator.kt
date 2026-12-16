@@ -96,6 +96,7 @@ private fun getPenDisplayName(pen: Pen): String {
         Pen.BALLPEN, Pen.REDBALLPEN, Pen.GREENBALLPEN, Pen.BLUEBALLPEN -> "Pen"
         Pen.FOUNTAIN -> "Fnt."
         Pen.MARKER -> "Mark."
+        Pen.HIGHLIGHTER -> "High."
         Pen.PENCIL -> "Penc."
         Pen.BRUSH -> "Brush"
     }

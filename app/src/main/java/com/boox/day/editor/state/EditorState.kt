@@ -168,6 +168,7 @@ class EditorState(
         Pen.PENCIL.penName to PenSetting(5f, Color.BLACK),
         Pen.BRUSH.penName to PenSetting(5f, Color.BLACK),
         Pen.MARKER.penName to PenSetting(40f, Color.LTGRAY),
+        Pen.HIGHLIGHTER.penName to PenSetting(40f, 0xFFFFEB3B.toInt()),
         Pen.FOUNTAIN.penName to PenSetting(5f, Color.BLACK)
     )
     var penSettings by mutableStateOf(

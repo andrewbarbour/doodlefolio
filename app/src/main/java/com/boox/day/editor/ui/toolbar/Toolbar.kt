@@ -101,6 +101,7 @@ import com.boox.day.editor.EditorTabManager
 import com.boox.day.editor.state.EditorState
 import com.boox.day.editor.state.Mode
 import com.boox.day.editor.utils.Pen
+import com.boox.day.editor.utils.isWideMarker
 import com.boox.day.editor.utils.PenSetting
 import com.boox.day.editor.utils.refreshScreen
 import androidx.core.content.ContextCompat
@@ -232,6 +233,7 @@ fun presentlyUsedToolIcon(mode: Mode, pen: Pen): Int {
                 Pen.FOUNTAIN -> R.drawable.fountain
                 Pen.BRUSH -> R.drawable.brush
                 Pen.MARKER -> R.drawable.marker
+                Pen.HIGHLIGHTER -> R.drawable.stylus_highlighter_flat_40px
                 Pen.PENCIL -> R.drawable.pencil
             }
         }
@@ -1253,7 +1255,7 @@ fun SharedToolbar(
                         )
 
                         if (isStrokeMenuOpen) {
-                            val sizes = if (activeState.pen == Pen.MARKER) SIZES_MARKER_DEFAULT else SIZES_STROKES_DEFAULT
+                            val sizes = if (activeState.pen.isWideMarker) SIZES_MARKER_DEFAULT else SIZES_STROKES_DEFAULT
                             StrokeMenu(
                                 value = currentPenSetting ?: return@toolSettingsIndicator,
                                 onChange = { setting ->
@@ -2348,7 +2350,7 @@ private fun toolbarMenuTools(
                 StrokeMenuContent(
                     value = penSetting,
                     onChange = onChangePenSetting,
-                    sizeOptions = if (state.pen == Pen.MARKER) SIZES_MARKER_DEFAULT else SIZES_STROKES_DEFAULT,
+                    sizeOptions = if (state.pen.isWideMarker) SIZES_MARKER_DEFAULT else SIZES_STROKES_DEFAULT,
                     colorOptions = STROKE_MENU_COLORS
                 )
             },

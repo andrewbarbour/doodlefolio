@@ -131,6 +131,44 @@ internal val markerDotsOnScreen: Boolean by lazy {
     com.boox.day.notifications.NotificationPermissionHelper.isBooxDevice()
 }
 
+/** The Highlighter's colour: the Marker's see-through shade (alpha 100) over white, made opaque. */
+internal fun highlighterInk(color: Int): Int {
+    fun over(c: Int) = 255 - (255 - c) * 100 / 255
+    return Color.rgb(over(Color.red(color)), over(Color.green(color)), over(Color.blue(color)))
+}
+
+/**
+ * Highlighter (Dec 2026): looks like the Marker, but where strokes overlap the shade stays the same.
+ * It is drawn opaque in the Marker's shade with the DARKEN blend: each pixel keeps the darker of
+ * the page and the highlight, so a second pass over a highlight changes nothing and writing under
+ * it stays dark. [live]: the pen-down preview on the LCD overlay, which can't blend with the page
+ * under it, draws the Marker's see-through shade instead. [dots]: BOOX e-ink, as the Marker.
+ */
+fun drawHighlighterStroke(
+    canvas: Canvas, paint: Paint, strokeSize: Float, points: List<TouchPoint>, dots: Boolean = false, live: Boolean = false
+) {
+    val ink = Paint(paint).apply {
+        strokeWidth = strokeSize
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        isAntiAlias = true
+    }
+    highlighterPaint(ink, paint.color, dots, live)
+    canvas.drawPath(pointsToPath(points.map { SimplePointF(it.x, it.y) }), ink)
+}
+
+private fun highlighterPaint(ink: Paint, color: Int, dots: Boolean, live: Boolean) {
+    when {
+        dots -> useMarkerDots(ink, color)
+        live -> { ink.color = color; ink.alpha = 100 }
+        else -> {
+            ink.color = highlighterInk(color)
+            ink.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DARKEN)
+        }
+    }
+}
+
 // 4x4 ordered-dither thresholds: a pixel is a dot when its value is below the dot count.
 private val MARKER_DOT_ORDER = intArrayOf(0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
 private val markerDotShaders = arrayOfNulls<BitmapShader>(17)
@@ -264,7 +302,8 @@ internal fun drawOwnStroke(
 
 /** [markerDots]: draw Marker strokes as black dots (useMarkerDots), for the canvas on e-ink. */
 fun drawStroke(
-    canvas: Canvas, stroke: Stroke, offset: Offset, colorOverride: Int? = null, markerDots: Boolean = false
+    canvas: Canvas, stroke: Stroke, offset: Offset, colorOverride: Int? = null, markerDots: Boolean = false,
+    live: Boolean = false
 ) {
     //canvas.save()
     //canvas.translate(offset.x.toFloat(), offset.y.toFloat())
@@ -290,6 +329,7 @@ fun drawStroke(
         if (stroke.pen == Pen.MARKER && !GlobalAppSettings.current.neoTools) {
             if (markerDots) useMarkerDots(paint, paint.color) else paint.alpha = 100
         }
+        if (stroke.pen == Pen.HIGHLIGHTER) highlighterPaint(paint, paint.color, markerDots, live)
         canvas.drawCircle(point.x, point.y, width / 2f, paint)
         return
     }
@@ -323,6 +363,8 @@ fun drawStroke(
                 else
                     drawMarkerStroke(canvas, paint, stroke.size, points, markerDots)
             }
+
+            Pen.HIGHLIGHTER -> drawHighlighterStroke(canvas, paint, stroke.size, points, markerDots, live)
 
             Pen.FOUNTAIN -> {
                 if (GlobalAppSettings.current.neoTools)

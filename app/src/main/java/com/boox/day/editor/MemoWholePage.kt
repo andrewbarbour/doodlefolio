@@ -17,6 +17,7 @@ import com.boox.day.editor.drawing.drawImage
 import com.boox.day.editor.drawing.drawStroke
 import com.boox.day.editor.drawing.drawTextAnnotation
 import com.boox.day.editor.utils.Pen
+import com.boox.day.editor.utils.isWideMarker
 import kotlin.math.max
 import kotlin.math.min
 
@@ -90,7 +91,7 @@ object MemoWholePageRenderer {
         for (stroke in page.strokes) {
             val points = stroke.points
             if (points.isEmpty() || points.isUndecodableStrokePoints()) continue
-            if (stroke.pen == Pen.MARKER) {
+            if (stroke.pen.isWideMarker) {
                 // A marker is a wide band over the writing: as a black line it would hide it
                 drawStroke(canvas, stroke, -corner, markerDots = true)
                 continue

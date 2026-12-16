@@ -38,7 +38,7 @@ internal fun taskShareBody(
     details.forEach { (label, value) -> append(label).append(": ").append(value).append('\n') }
     if (subtasks.isNotEmpty()) {
         append("\nSubtasks:\n")
-        subtasks.forEach { append(if (it.done) "[x] " else "[ ] ").append(it.words).append('\n') }
+        subtasks.forEach { append(com.boox.day.io.SUBTASK_MARK).append(if (it.done) "[x] " else "[ ] ").append(it.words).append('\n') }
     }
     val text = notes?.trim().orEmpty()
     if (text.isNotEmpty()) append("\nNotes:\n").append(text).append('\n')

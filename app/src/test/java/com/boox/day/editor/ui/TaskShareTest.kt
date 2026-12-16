@@ -25,7 +25,7 @@ class TaskShareTest {
             notes = "ok\n2026.12.15 - paid half\n"
         )
         assertEquals(
-            "Hi Sam, can you take this?\n\nTask: Pay rent\nPriority: A\n\nSubtasks:\n[x] Find invoice\n[ ] Transfer\n\nNotes:\nok\n2026.12.15 - paid half",
+            "Hi Sam, can you take this?\n\nTask: Pay rent\nPriority: A\n\nSubtasks:\n→ [x] Find invoice\n→ [ ] Transfer\n\nNotes:\nok\n2026.12.15 - paid half",
             body
         )
     }

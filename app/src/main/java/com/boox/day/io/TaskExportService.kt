@@ -227,8 +227,11 @@ class TaskExportService(private val context: Context) {
     private fun formatTaskAsText(task: Task, canvasHeight: Float): String {
         val checkbox = if (task.isCompleted) "☑" else "☐"
         val priority = if (task.priority.isNotEmpty()) "[${task.priority}] " else ""
-        return "$checkbox $priority${taskText(task)}"
+        return "${subtaskMark(task)}$checkbox $priority${taskText(task)}"
     }
+
+    /** A subtask starts with an arrow in exports (Dec 2026), so it reads as part of the task above. */
+    private fun subtaskMark(task: Task): String = if (task.parentTaskId != null) SUBTASK_MARK else ""
 
     /** The task's words, or a mark for handwriting with none. An empty typed text doesn't count. */
     private fun taskText(task: Task): String =
@@ -252,7 +255,7 @@ class TaskExportService(private val context: Context) {
             val row = task.rowIndex + 1  // 1-indexed for users
             val completed = if (task.isCompleted) "Yes" else "No"
             val priority = task.priority.ifEmpty { "" }
-            val content = escapeCsvField(taskText(task))
+            val content = escapeCsvField(subtaskMark(task) + taskText(task))
 
             val details = if (includeDetails) {
                 val d = taskDetails(task)
@@ -274,7 +277,7 @@ class TaskExportService(private val context: Context) {
             // No ☐ / ☑ mark: the list has its own tick boxes; a done task says so instead
             .map { task ->
                 val priority = if (task.priority.isNotEmpty()) "[${task.priority}] " else ""
-                task.id to (priority + taskText(task) + if (task.isCompleted) " (done)" else "")
+                task.id to (subtaskMark(task) + priority + taskText(task) + if (task.isCompleted) " (done)" else "")
             }
 
     /** A task's details for Include details: due day, reminder time, repeat rule and notes. */
@@ -432,6 +435,9 @@ class TaskExportService(private val context: Context) {
 }
 
 /** One task's details for Include details (15 Dec 2026); null leaves a line out. */
+/** First character of a subtask line in exports and shared tasks. */
+internal const val SUBTASK_MARK = "\u2192 "
+
 internal data class TaskExportDetails(
     val due: String? = null,
     val reminder: String? = null,

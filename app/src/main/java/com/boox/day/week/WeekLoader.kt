@@ -21,7 +21,8 @@ data class WeekTaskItem(
     val repeat: Boolean = false
 )
 
-data class WeekEventItem(val event: CalendarEvent, val minute: Int?, val allDay: Boolean)
+/** [endMinute]: when the event ends (Dec 2026), on its day or, past midnight, the next. */
+data class WeekEventItem(val event: CalendarEvent, val minute: Int?, val allDay: Boolean, val endMinute: Int? = null)
 
 data class WeekDayData(
     val date: LocalDate,
@@ -92,7 +93,11 @@ class WeekLoader(
         return WeekEventItem(
             event = event,
             minute = if (event.isAllDay || continues) null else start.hour * 60 + start.minute,
-            allDay = event.isAllDay || continues
+            allDay = event.isAllDay || continues,
+            endMinute = if (event.isAllDay || continues) null else event.endTime
+                ?.takeIf { it > event.startTime }
+                ?.let { Instant.ofEpochMilli(it).atZone(zone) }
+                ?.let { it.hour * 60 + it.minute }
         )
     }
 

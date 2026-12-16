@@ -47,7 +47,9 @@ data class WeekLine(
     val minute: Int? = null,
     val allDay: Boolean = false,
     val mark: WeekMark? = null,
-    val ink: ImageBitmap? = null
+    val ink: ImageBitmap? = null,
+    /** When an event ends (Dec 2026); null for tasks, all-day events and events with no end. */
+    val endMinute: Int? = null
 ) {
     val isTask: Boolean get() = minute == null && !allDay
 }
@@ -242,7 +244,9 @@ internal fun WeekCellView(cell: WeekCell, spec: WeekLayoutSpec, use24Hour: Boole
         CellTitle(cell, spec)
         val fits = cell.lines.size <= spec.linesPerDay
         val shown = if (fits) cell.lines else cell.lines.take(spec.linesPerDay - 1)
-        shown.forEach { WeekLineView(it, spec, use24Hour) }
+        // A wider time column in a day with end times, so its titles line up (Dec 2026)
+        val timeWidth = if (shown.any { it.endMinute != null }) spec.rangeColumnDp else spec.timeColumnDp
+        shown.forEach { WeekLineView(it, spec, use24Hour, timeWidth) }
         if (!fits) {
             Text(
                 text = "+${cell.lines.size - shown.size} more",
@@ -281,7 +285,7 @@ private fun CellTitle(cell: WeekCell, spec: WeekLayoutSpec) {
 }
 
 @Composable
-internal fun WeekLineView(line: WeekLine, spec: WeekLayoutSpec, use24Hour: Boolean) {
+internal fun WeekLineView(line: WeekLine, spec: WeekLayoutSpec, use24Hour: Boolean, timeWidthDp: Int = spec.timeColumnDp) {
     Row(
         Modifier.fillMaxWidth().height(spec.lineDp.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -291,11 +295,11 @@ internal fun WeekLineView(line: WeekLine, spec: WeekLayoutSpec, use24Hour: Boole
             Box(Modifier.padding(end = 2.dp).size(14.dp).border(1.dp, Ink))
         } else {
             Text(
-                text = if (line.allDay) "All day" else WeekLayoutSpec.timeText(line.minute ?: 0, use24Hour, spec.compact),
+                text = if (line.allDay) "All day" else WeekLayoutSpec.rangeText(line.minute ?: 0, line.endMinute, use24Hour, spec.compact),
                 fontSize = EInkTheme.Typography.bodyMedium,
                 color = Ink,
                 maxLines = 1,
-                modifier = Modifier.width(spec.timeColumnDp.dp)
+                modifier = Modifier.width(timeWidthDp.dp)
             )
         }
         Box(Modifier.weight(1f)) {

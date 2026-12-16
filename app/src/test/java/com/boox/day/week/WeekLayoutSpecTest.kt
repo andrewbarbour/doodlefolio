@@ -51,4 +51,13 @@ class WeekLayoutSpecTest {
         assertEquals("12a", WeekLayoutSpec.timeText(0, use24Hour = false, compact = true))
         assertEquals("13:00", WeekLayoutSpec.timeText(780, use24Hour = true, compact = true))
     }
+
+    @Test
+    fun eventRangesShowTheEnd() {
+        assertEquals("9:00 \u2013 10:30 AM", WeekLayoutSpec.rangeText(540, 630, use24Hour = false, compact = false))
+        assertEquals("11:00 AM \u2013 1:00 PM", WeekLayoutSpec.rangeText(660, 780, use24Hour = false, compact = false))
+        assertEquals("9 \u2013 10:30a", WeekLayoutSpec.rangeText(540, 630, use24Hour = false, compact = true))
+        assertEquals("9:00 \u2013 10:30", WeekLayoutSpec.rangeText(540, 630, use24Hour = true, compact = false))
+        assertEquals("9:00 AM", WeekLayoutSpec.rangeText(540, null, use24Hour = false, compact = false))
+    }
 }

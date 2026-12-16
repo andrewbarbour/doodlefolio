@@ -40,7 +40,7 @@ object WeekPresenter {
                     isToday = day.date == today,
                     isSelected = day.date == selected,
                     doneCount = day.finished.size,
-                    lines = day.events.map { WeekLine(it.event.title, minute = it.minute, allDay = it.allDay) } +
+                    lines = day.events.map { WeekLine(it.event.title, minute = it.minute, allDay = it.allDay, endMinute = it.endMinute) } +
                         day.tasks.map { taskLine(it, ink) }
                 )
             } + WeekCell(

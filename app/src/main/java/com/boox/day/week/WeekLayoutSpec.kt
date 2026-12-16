@@ -16,6 +16,8 @@ data class WeekLayoutSpec(
     val titleDp: Int,
     val lineDp: Int,
     val timeColumnDp: Int,
+    /** The time column when events show start and end, "9:00 – 10:30 AM" (Dec 2026). */
+    val rangeColumnDp: Int = timeColumnDp,
     /** Single-column 7-band vertical stack for BOOX Palma 3 (1:2 portrait). */
     val singleColumn: Boolean = false
 ) {
@@ -46,6 +48,7 @@ data class WeekLayoutSpec(
                     titleDp = title,
                     lineDp = line,
                     timeColumnDp = 62,
+                    rangeColumnDp = 104,
                     singleColumn = true
                 )
             }
@@ -61,8 +64,22 @@ data class WeekLayoutSpec(
                 titleDp = title,
                 lineDp = line,
                 timeColumnDp = if (compact) 54 else 76,
+                rangeColumnDp = if (compact) 98 else 150,
                 singleColumn = false
             )
+        }
+
+        /**
+         * An event's start and end (Dec 2026): "9:00 – 10:30 AM", "11:00 AM – 1:00 PM", "9 – 10:30a" on
+         * a compact page, "9:00 – 10:30" with the 24-hour setting. Just the start with no end.
+         */
+        fun rangeText(start: Int, end: Int?, use24Hour: Boolean, compact: Boolean): String {
+            if (end == null) return timeText(start, use24Hour, compact)
+            val sameHalf = (start < 720) == (end < 720)
+            if (use24Hour || !sameHalf) return timeText(start, use24Hour, compact) + " \u2013 " + timeText(end, use24Hour, compact)
+            val hour12 = (start / 60).let { if (it % 12 == 0) 12 else it % 12 }
+            val startText = if (compact && start % 60 == 0) "$hour12" else "%d:%02d".format(hour12, start % 60)
+            return startText + " \u2013 " + timeText(end, use24Hour, compact)
         }
 
         /** "9:00 AM", or "9a" and "1:30p" on a compact page; "13:00" with the 24-hour setting. */

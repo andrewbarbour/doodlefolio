@@ -1,6 +1,9 @@
 package com.boox.day.editor.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.boox.day.ui.noRippleClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -80,6 +85,8 @@ fun TaskTypedTextOverlay(
     rowCount: Int,
     canvasHeightPx: Int,
     recurringStateForTask: (Task) -> Boolean? = { null },
+    /** Rows with handwriting and no typed text get a text button at the far right: this turns the row's writing into text (Dec 2026). Null: no buttons. */
+    onConvertRow: ((Task) -> Unit)? = null,
     modifier: Modifier = Modifier,
     isPalma: Boolean = LayoutProfiles.isPalmaScreen
 ) {
@@ -106,8 +113,9 @@ fun TaskTypedTextOverlay(
     // changes. Null until it is known: no line that would go away a moment later.
     val tasksPageId = tasks.firstOrNull()?.pageId
     val hasTicked = tasks.any { it.isCompleted }
-    val strikeMiddles by produceState<Map<Int, Float>?>(null, tasksPageId, rowCount, canvasHeightPx, hasTicked) {
-        if (tasksPageId == null || !hasTicked || canvasHeightPx <= 0) {
+    val wantsInkRows = hasTicked || onConvertRow != null
+    val strikeMiddles by produceState<Map<Int, Float>?>(null, tasksPageId, rowCount, canvasHeightPx, wantsInkRows) {
+        if (tasksPageId == null || !wantsInkRows || canvasHeightPx <= 0) {
             value = emptyMap()
             return@produceState
         }
@@ -170,6 +178,10 @@ fun TaskTypedTextOverlay(
                 connectorColor = connectorColor,
                 isPalma = isPalma,
                 strikeOverRow = hasTypedText || strikeMiddles?.containsKey(rowIndex) == false
+,
+                onConvert = if (onConvertRow != null && task != null && !hasTypedText && strikeMiddles?.containsKey(rowIndex) == true) {
+                    { onConvertRow(task) }
+                } else null
             )
         }
     }
@@ -192,6 +204,8 @@ private fun TaskTypedTextRow(
     isPalma: Boolean,
     /** A ticked row with typed text, or with no handwriting: its line is drawn here, at the row's middle. */
     strikeOverRow: Boolean = true
+,
+    onConvert: (() -> Unit)? = null
 ) {
     val startPadding = when {
         isChildTask && isPalma -> EInkTheme.TasksTab.Subtask.paddingStartPalma
@@ -289,6 +303,34 @@ private fun TaskTypedTextRow(
                     .padding(horizontal = 8.dp)
                     .align(Alignment.Center)
             )
+        }
+
+        // Far right: turn this row's handwriting into text
+        if (onConvert != null) {
+            val key = remember { Any() }
+            androidx.compose.runtime.DisposableEffect(key) { onDispose { DrawCanvas.penButtonRects.remove(key) } }
+            Box(
+                modifier = Modifier
+                    .onGloballyPositioned { c ->
+                        val b = c.boundsInWindow()
+                        // a little margin: a pen landing on the button's edge presses it too
+                        DrawCanvas.penButtonRects[key] = android.graphics.RectF(b.left - 8f, b.top - 8f, b.right + 8f, b.bottom + 8f)
+                    }
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 6.dp)
+                    .size(minOf(40.dp, rowHeight - 6.dp))
+                    .background(EInkTheme.Colors.white, RoundedCornerShape(6.dp))
+                    .border(1.5.dp, EInkTheme.Colors.black, RoundedCornerShape(6.dp))
+                    .noRippleClickable(onClick = onConvert),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.text_fields_48px),
+                    contentDescription = "Convert handwriting to text",
+                    tint = EInkTheme.Colors.black,
+                    modifier = Modifier.fillMaxSize().padding(5.dp)
+                )
+            }
         }
     }
 }

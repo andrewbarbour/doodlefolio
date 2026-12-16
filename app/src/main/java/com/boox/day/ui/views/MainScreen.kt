@@ -5174,6 +5174,30 @@ private fun PersistentCanvasHost(
         val edits = remember(tasksPageId, currentTab, selectedDate) {
             TaskEditRequests(scope, appRepository.taskRepository)
         }
+
+        // A handwritten row's text button (Dec 2026): read the row's ink as it is now and save it as the
+        // task's typed text, removing that ink, the same as typing over it. The stored reading is used
+        // only when a fresh one finds nothing.
+        val convertRowToText: (Task, Float) -> Unit = { task, rowsHeight ->
+            edits.read(task, rowsHeight) { edit ->
+                val fresh = if (edit.ink.isEmpty()) "" else withContext(Dispatchers.Default) {
+                    runCatching {
+                        com.boox.day.ocr.DigitalInkService.create(context, scope).recognizeStrokes(
+                            edit.ink.values.sortedBy { it.createdAt }
+                        ).text
+                    }.getOrDefault("")
+                }
+                val words = fresh.trim().ifBlank { edit.task.recognizedText?.trim().orEmpty() }
+                if (words.isBlank()) {
+                    snackManager.displaySnack(SnackConf(
+                        text = "Couldn't read the handwriting. Check the handwriting language in Settings.",
+                        duration = SnackConf.DURATION_ERROR
+                    ))
+                } else {
+                    edits.save(edit, words, rowsHeight, onTaskTypedTextChanged)
+                }
+            }
+        }
         DisposableEffect(edits) { onDispose { edits.cancelLookup() } }
         var childTaskBeingCopied by remember { mutableStateOf<Task?>(null) }
         var recurringSeriesDeleteTask by remember { mutableStateOf<Task?>(null) }
@@ -5829,9 +5853,15 @@ private fun PersistentCanvasHost(
                     // Ruled row lines are rendered directly inside PageView's SurfaceView bitmap
                     // (matching Memos' lined-paper pipeline) so ZERO Compose overlay covers live ink.
                     // Typed/recurring/completed overlay is mounted only when at least one row needs it.
-                    if (hasAnyTaskOverlayContent(tasks, visibleRecurringTemplates.keys)) {
+                    // Text buttons for handwritten rows (Dec 2026). Not on BOOX: its pen layer draws over any button in the writing area
+                    val convertButtons = !com.boox.day.notifications.NotificationPermissionHelper.isBooxDevice()
+                    val handwrittenRows = convertButtons && tasks.any {
+                        taskContentMap[it.id] == true && it.typedText.isNullOrBlank() && it.convertedText.isNullOrBlank()
+                    }
+                    if (hasAnyTaskOverlayContent(tasks, visibleRecurringTemplates.keys) || handwrittenRows) {
                         com.boox.day.editor.ui.TaskTypedTextOverlay(
                             tasks = tasks,
+                            onConvertRow = if (convertButtons) { task -> convertRowToText(task, tasksNormalHeight) } else null,
                             rowCount = if (tasks.isEmpty()) 10 else tasks.size,
                             canvasHeightPx = tasksRowsHeight,
                             recurringStateForTask = { task ->

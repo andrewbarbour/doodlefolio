@@ -387,8 +387,25 @@ class DrawCanvas(
         private var sharedCanvas = WeakReference<DrawCanvas>(null)
         @Volatile private var sharedTouchHelperGeneration: Long = 0L
 
-        fun dispatchAndroidStylusEvent(event: MotionEvent): Boolean =
-            sharedCanvas.get()?.dispatchAndroidPen(event) ?: false
+        /**
+         * Buttons placed over the writing area (Dec 2026: the task rows' text buttons), in window
+         * pixels. A pen that comes down on one presses the button and draws nothing until it lifts.
+         */
+        val penButtonRects = java.util.concurrent.ConcurrentHashMap<Any, android.graphics.RectF>()
+        @Volatile private var penOnButton = false
+
+        fun dispatchAndroidStylusEvent(event: MotionEvent): Boolean {
+            val action = event.actionMasked
+            if (action == MotionEvent.ACTION_DOWN) {
+                penOnButton = sharedCanvas.get()?.isMemosCanvas == false &&
+                    penButtonRects.values.any { it.contains(event.x, event.y) }
+            }
+            if (penOnButton) {
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) penOnButton = false
+                return false
+            }
+            return sharedCanvas.get()?.dispatchAndroidPen(event) ?: false
+        }
 
         fun cancelAndroidStylusInput() { sharedCanvas.get()?.cancelAndroidPen() }
         val surfaceSize = MutableStateFlow<SurfaceSize?>(null)

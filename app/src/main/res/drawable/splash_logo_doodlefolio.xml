@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DoodleFolio.app splash logo (Dec 2026, option D): three stacked cards with a tick, in greys -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="130dp"
+    android:height="122dp"
+    android:viewportWidth="130"
+    android:viewportHeight="122">
+    <group android:translateX="12" android:translateY="10">
+        <group android:rotation="-8" android:pivotX="55" android:pivotY="50">
+            <path android:fillColor="#FFB8BCC2" android:pathData="M52,0H90A12,12 0,0 1 102,12V50A12,12 0,0 1 90,62H52A12,12 0,0 1 40,50V12A12,12 0,0 1 52,0Z"/>
+            <path android:fillColor="#FF6E747C" android:strokeColor="#FFFFFFFF" android:strokeWidth="4" android:pathData="M34,14H74A12,12 0,0 1 86,26V66A12,12 0,0 1 74,78H34A12,12 0,0 1 22,66V26A12,12 0,0 1 34,14Z"/>
+            <path android:fillColor="#FF111111" android:strokeColor="#FFFFFFFF" android:strokeWidth="4" android:pathData="M16,30H58A14,14 0,0 1 72,44V86A14,14 0,0 1 58,100H16A14,14 0,0 1 2,86V44A14,14 0,0 1 16,30Z"/>
+            <path android:strokeColor="#FFFFFFFF" android:strokeWidth="9" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M18,64 L31,79 L57,49"/>
+        </group>
+    </group>
+</vector>

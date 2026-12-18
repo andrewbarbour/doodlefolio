@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
@@ -265,7 +266,7 @@ fun Router(preloadStartTab: Boolean) {
             }
         }
 
-        // Custom splash overlay with icon and "BooxDay" text
+        // Custom splash overlay: the DoodleFolio.app logo above its name (Dec 2026, option D)
         // E-INK FIX: Use instant transition instead of fadeOut() to prevent ghosting artifacts
         AnimatedVisibility(
             visible = showSplash,
@@ -284,17 +285,19 @@ fun Router(preloadStartTab: Boolean) {
                         modifier = Modifier.offset(y = (-80).dp)
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.splash_icon),
-                            contentDescription = "BooxDay Logo",
-                            modifier = Modifier.size(248.dp)
+                            painter = painterResource(id = R.drawable.splash_logo_doodlefolio),
+                            contentDescription = "DoodleFolio logo",
+                            modifier = Modifier.size(width = 180.dp, height = 169.dp)
                         )
-                        Spacer(modifier = Modifier.height(28.dp))
+                        Spacer(modifier = Modifier.height(20.dp))
                         Text(
-                            text = "BooxDay",
-                            fontSize = 42.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.Black,
-                            letterSpacing = 1.sp
+                            text = androidx.compose.ui.text.buildAnnotatedString {
+                                withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = Color(0xFF111111))) { append("Doodle") }
+                                withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Normal, color = Color(0xFF111111))) { append("Folio") }
+                                withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Normal, color = Color(0xFF6E747C))) { append(".app") }
+                            },
+                            fontSize = 44.sp,
+                            letterSpacing = (-0.5).sp
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(

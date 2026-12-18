@@ -91,7 +91,7 @@ object CrashReporter {
         penBackend: String = OnyxCompat.penBackend
     ): String = redactIdentifiers(
         buildString {
-            appendLine("BooxDay stopped unexpectedly.")
+            appendLine("DoodleFolio stopped unexpectedly.")
             appendLine()
             appendLine("Exception: ${error.javaClass.name}")
             appendLine("Thread: ${if (threadName == "main") "main" else "background"}")

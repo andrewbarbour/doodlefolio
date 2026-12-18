@@ -289,7 +289,7 @@ object OpenRouterConnect {
         if (!UserOpenRouterKey.save(context, key)) {
             Log.e(TAG, "Encrypted storage unavailable; OpenRouter key not saved")
             return fail(
-                "This tablet's encrypted storage isn't available right now, so BooxDay couldn't save your key safely. Restart the tablet and try again.",
+                "This tablet's encrypted storage isn't available right now, so DoodleFolio couldn't save your key safely. Restart the tablet and try again.",
                 canRetry = true
             )
         }

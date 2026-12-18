@@ -304,7 +304,7 @@ fun AboutDialog(
                                 // The start reads this flag before the saved settings: both must say "not done"
                                 context.getSharedPreferences(com.boox.day.QUICK_SETTINGS_PREFS, android.content.Context.MODE_PRIVATE)
                                     .edit().putBoolean(com.boox.day.SHOW_WELCOME_COMPLETED_KEY, false).apply()
-                                android.widget.Toast.makeText(context, "Close BooxDay and open it again.", android.widget.Toast.LENGTH_LONG).show()
+                                android.widget.Toast.makeText(context, "Close DoodleFolio and open it again.", android.widget.Toast.LENGTH_LONG).show()
                             }
                         }
                     }
@@ -420,7 +420,7 @@ private fun AboutHeroCard(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Image(
-            painter = painterResource(id = R.drawable.splash_icon),
+            painter = painterResource(id = R.drawable.splash_logo_doodlefolio),
             contentDescription = "App icon",
             modifier = Modifier.size(96.dp)
         )

@@ -31,7 +31,7 @@ fun TasksFeedSetting() {
     SettingCard(
         title = "Tasks feed for other apps",
         description = "Let launchers, widgets and other apps on this tablet read your task text and " +
-            "due dates (read-only). Off by default; BooxDay's sleep screen and daily notes always work."
+            "due dates (read-only). Off by default; DoodleFolio's sleep screen and daily notes always work."
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

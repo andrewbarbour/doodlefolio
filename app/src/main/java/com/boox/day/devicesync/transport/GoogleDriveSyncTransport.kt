@@ -224,7 +224,7 @@ class GoogleDriveSyncTransport(
                 parentId = null,
                 folderName = DriveFolderRoles.ROOT_NAME,
                 createIfMissing = true
-            ) ?: return@withContext SyncRootState.TrashedOrMissing("Could not create BooxDay folder")
+            ) ?: return@withContext SyncRootState.TrashedOrMissing("Could not create DoodleFolio folder")
 
             // Create sibling Backup/ folder under BooxDay/ (unified D1 layout)
             resolveTaggedFolder(

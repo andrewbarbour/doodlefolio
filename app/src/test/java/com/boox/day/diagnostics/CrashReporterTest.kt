@@ -50,7 +50,7 @@ class CrashReporterTest {
         assertSame(error, handedOn)
         val report = CrashReporter.pending(context)
         assertNotNull(report)
-        assertTrue(report!!.text, report.text.startsWith("BooxDay stopped unexpectedly."))
+        assertTrue(report!!.text, report.text.startsWith("DoodleFolio stopped unexpectedly."))
         assertTrue(report.text.contains("Exception: java.lang.IllegalStateException"))
         assertFalse(report.text.contains("page missing"))
         assertTrue(report.text.contains("Stack trace:"))

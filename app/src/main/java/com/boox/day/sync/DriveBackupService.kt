@@ -126,7 +126,7 @@ class DriveBackupService(private val context: Context) : CloudBackupService {
                 name = localFile.name
                 parents = listOf(folderId)
                 mimeType = uploadMimeType
-                description = "BooxDay backup - ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date())}"
+                description = "DoodleFolio backup - ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date())}"
             }
 
             // Upload the file (one request: the last moment it can still be called off)
@@ -543,7 +543,7 @@ class DriveBackupService(private val context: Context) : CloudBackupService {
                 name = databaseFile.name
                 parents = listOf(folderId)
                 mimeType = MIME_TYPE_SQLITE
-                description = "BooxDay full database backup"
+                description = "DoodleFolio full database backup"
             }
             val dbMediaContent = FileContent(MIME_TYPE_SQLITE, databaseFile)
             val uploadedDb = drive.files().create(dbMetadata, dbMediaContent)
@@ -559,7 +559,7 @@ class DriveBackupService(private val context: Context) : CloudBackupService {
                 name = metadataFile.name
                 parents = listOf(folderId)
                 mimeType = "application/json"
-                description = "BooxDay full backup metadata"
+                description = "DoodleFolio full backup metadata"
             }
             val metaMediaContent = FileContent("application/json", metadataFile)
             val uploadedMeta = drive.files().create(metaMetadata, metaMediaContent)
@@ -929,7 +929,7 @@ class DriveBackupService(private val context: Context) : CloudBackupService {
                     name = BACKUP_SUBFOLDER_NAME
                     mimeType = FOLDER_MIME_TYPE
                     parents = listOf(rootId)
-                    description = "Backup folder for BooxDay app data"
+                    description = "Backup folder for DoodleFolio app data"
                     appProperties = mapOf(DriveFolderRoles.KEY_ROLE to DriveFolderRoles.ROLE_BACKUP)
                 }
                 drive.files().create(backupMeta).setFields("id").execute()?.id

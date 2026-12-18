@@ -99,6 +99,6 @@ object CrashReportGate {
 
     private fun copyToClipboard(context: Context, text: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("BooxDay crash report", text))
+        clipboard.setPrimaryClip(ClipData.newPlainText("DoodleFolio crash report", text))
     }
 }

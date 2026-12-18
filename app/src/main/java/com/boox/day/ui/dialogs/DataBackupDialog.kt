@@ -1055,7 +1055,7 @@ private fun MaintenanceContent(
             if (showClearSyncedOption) {
                 SettingCard(
                     title = "Clear All Synced Data",
-                    description = "Remove all Google Calendar events that BooxDay has cached locally. Your events on Google Calendar will not be deleted."
+                    description = "Remove all Google Calendar events that DoodleFolio has cached locally. Your events on Google Calendar will not be deleted."
                 ) {
                     Box(
                         modifier = Modifier
@@ -1079,7 +1079,7 @@ private fun MaintenanceContent(
             if (onWipeAllData != null) {
                 SettingCard(
                     title = "Wipe All App Data",
-                    description = "Erase everything BooxDay keeps on this tablet: memos, tasks, events, Boox Notes links, settings and your OpenRouter key. BooxDay then closes. This CANNOT be undone."
+                    description = "Erase everything DoodleFolio keeps on this tablet: memos, tasks, events, Boox Notes links, settings and your OpenRouter key. DoodleFolio then closes. This CANNOT be undone."
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1362,7 +1362,7 @@ private fun ClearSyncedDataConfirmationDialog(
                 Spacer(modifier = Modifier.height(EInkTheme.Global.spacingLarge))
 
                 Text(
-                    text = "This will remove all Google Calendar events that BooxDay has cached locally.\n\n" +
+                    text = "This will remove all Google Calendar events that DoodleFolio has cached locally.\n\n" +
                             "Your events on Google Calendar will not be deleted.",
                     fontSize = EInkTheme.Typography.bodyMedium,
                     color = EInkTheme.Colors.primary,
@@ -1827,7 +1827,7 @@ internal fun MicrosoftAccountChoiceContent(
             }
 
             Text(
-                text = "BooxDay can see only its own folder in your OneDrive: Apps › BooxDay.",
+                text = "DoodleFolio can see only its own folder in your OneDrive: Apps › BooxDay.",
                 fontSize = EInkTheme.Preferences.explanationFontSize,
                 color = EInkTheme.Colors.gray,
                 modifier = Modifier

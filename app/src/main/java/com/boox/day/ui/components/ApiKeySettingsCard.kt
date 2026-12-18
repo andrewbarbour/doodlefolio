@@ -158,7 +158,7 @@ fun ApiKeySettingsCard(modifier: Modifier = Modifier) {
                     replacing = false
                     entryMessage = null
                 } else {
-                    entryMessage = "This tablet's encrypted storage isn't available right now, so BooxDay couldn't save your key safely. Restart the tablet and try again."
+                    entryMessage = "This tablet's encrypted storage isn't available right now, so DoodleFolio couldn't save your key safely. Restart the tablet and try again."
                 }
             }
             checking = false
@@ -182,7 +182,7 @@ fun ApiKeySettingsCard(modifier: Modifier = Modifier) {
                     )
                     check is OpenRouterKeyCheck.Result.Accepted -> StatusLine(Icons.Default.Check, "Connected. AI is ready.")
                     check == OpenRouterKeyCheck.Result.Rejected -> StatusLine(Icons.Default.Info, "OpenRouter did not accept this key. Replace it with a working one.", bold = true)
-                    check is OpenRouterKeyCheck.Result.Unreachable -> StatusLine(Icons.Default.Info, "Connected (not checked yet). OpenRouter couldn't be reached; BooxDay checks again next time.")
+                    check is OpenRouterKeyCheck.Result.Unreachable -> StatusLine(Icons.Default.Info, "Connected (not checked yet). OpenRouter couldn't be reached; DoodleFolio checks again next time.")
                     else -> StatusLine(Icons.Default.Info, "Key saved. Checking with OpenRouter...")
                 }
                 if (!GlobalAppSettings.current.aiEnabled) {

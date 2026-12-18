@@ -441,7 +441,7 @@ private fun DisplayModeTabContent(
                 color = EInkTheme.Colors.darkGray
             )
             Text(
-                text = "• Use BooxDay as your only calendar",
+                text = "• Use DoodleFolio as your only calendar",
                 fontSize = EInkTheme.Typography.bodySmall,
                 color = EInkTheme.Colors.darkGray
             )

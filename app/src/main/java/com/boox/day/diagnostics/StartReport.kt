@@ -395,7 +395,7 @@ object StartReport {
         "pen state=${attempt { EpdController.getPenState() }}, regal=${attempt { EpdController.isRegalEnabled() }}"
 
     private fun header(context: Context): String = buildString {
-        appendLine("BooxDay start report")
+        appendLine("DoodleFolio start report")
         appendLine("It holds no events, tasks, handwriting, account names or keys.")
         appendLine()
         appendLine("Written: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())}")

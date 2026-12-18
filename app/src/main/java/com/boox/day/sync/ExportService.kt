@@ -224,7 +224,7 @@ class ExportService(
                 add("$missingOwnedImages memo image file${if (missingOwnedImages == 1) "" else "s"} ${if (missingOwnedImages == 1) "was" else "were"} missing on this tablet and could not be bundled.")
             }
             if (unbundledExternalRefs > 0) {
-                add("$unbundledExternalRefs external link${if (unbundledExternalRefs == 1) "" else "s"} (attachments or external image URIs) sit outside BooxDay and were not copied into the archive.")
+                add("$unbundledExternalRefs external link${if (unbundledExternalRefs == 1) "" else "s"} (attachments or external image URIs) sit outside DoodleFolio and were not copied into the archive.")
             }
         }
 

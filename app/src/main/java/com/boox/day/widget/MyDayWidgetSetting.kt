@@ -146,7 +146,7 @@ private fun HomeScreenWords(placed: Int, canAsk: Boolean, asked: Boolean, onAdd:
             )
             NumberedStep(1, "Hold an empty spot on the home screen.")
             NumberedStep(2, "Tap Widgets.")
-            NumberedStep(3, "Near the end of the list, under BooxDay, pick My Day.")
+            NumberedStep(3, "Near the end of the list, under DoodleFolio, pick My Day.")
         }
     }
 }

@@ -90,7 +90,7 @@ private fun AppUpdatePopup(state: State) {
                         Buttons(escape = "Close" to { AppUpdateGate.close() })
                     }
                     State.UpToDate -> {
-                        Title("BooxDay is up to date")
+                        Title("DoodleFolio is up to date")
                         Body(stringResource(R.string.app_latest_version) + " (version ${BuildConfig.VERSION_NAME})")
                         Buttons(main = "Close" to { AppUpdateGate.close() })
                     }
@@ -145,7 +145,7 @@ private fun AppUpdatePopup(state: State) {
                         Title("Installing update")
                         Body(
                             "BooxDay will close and update itself. If Android asks, tap Update. " +
-                                "Then open BooxDay again."
+                                "Then open DoodleFolio again."
                         )
                         Buttons(escape = "Close" to { AppUpdateGate.close() })
                     }

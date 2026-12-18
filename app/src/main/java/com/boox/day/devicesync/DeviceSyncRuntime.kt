@@ -771,7 +771,7 @@ object DeviceSyncRuntime {
         val peers = runCatching { db.deviceSyncDao().getAllPeerCursors() }.getOrDefault(emptyList())
         val geom = runCatching { LocalDeviceGeometry.fromDevice(app) }.getOrNull()
         return buildString {
-            appendLine("BooxDay Multi-Device Sync Diagnostics")
+            appendLine("DoodleFolio Multi-Device Sync Diagnostics")
             appendLine("App version: ${BuildConfig.VERSION_NAME}")
             appendLine("Device model: ${Build.MODEL}")
             appendLine("Device ID prefix: ${identity.deviceId.take(8)}")

@@ -81,7 +81,7 @@ object TipsRepository {
         ),
         Tip(
             id = "memos_paste",
-            message = "Two-finger tap pastes ink or an image copied in BooxDay, or text copied in another app.",
+            message = "Two-finger tap pastes ink or an image copied in DoodleFolio, or text copied in another app.",
             contexts = setOf(TipContext.MEMOS)
         ),
         Tip(
@@ -243,7 +243,7 @@ object TipsRepository {
         ),
         Tip(
             id = "general_share_in",
-            message = "In another app, tap Share, then Add to BooxDay to keep text or a picture here.",
+            message = "In another app, tap Share, then Add to DoodleFolio to keep text or a picture here.",
             contexts = setOf(TipContext.GENERAL)
         ),
         Tip(
@@ -406,7 +406,7 @@ object TipsRepository {
         ),
         Tip(
             id = "general_home_widget",
-            message = "Add My Day to your BOOX home screen: hold an empty spot, tap Widgets, then pick My Day under BooxDay.",
+            message = "Add My Day to your BOOX home screen: hold an empty spot, tap Widgets, then pick My Day under DoodleFolio.",
             contexts = setOf(TipContext.GENERAL)
         ),
         Tip(
@@ -421,7 +421,7 @@ object TipsRepository {
         ),
         Tip(
             id = "general_daily_notes_kept",
-            message = "Daily notes keep what you write around BooxDay's part of the file, so you can add to them in Obsidian.",
+            message = "Daily notes keep what you write around DoodleFolio's part of the file, so you can add to them in Obsidian.",
             contexts = setOf(TipContext.GENERAL)
         ),
         Tip(
@@ -462,7 +462,7 @@ object TipsRepository {
         ),
         Tip(
             id = "ai_models",
-            message = "Pick the model for each AI job in Settings → AI Settings → AI Models, or keep BooxDay's choice.",
+            message = "Pick the model for each AI job in Settings → AI Settings → AI Models, or keep DoodleFolio's choice.",
             contexts = setOf(TipContext.GENERAL)
         ),
         Tip(

@@ -410,7 +410,7 @@ internal fun BooxNotesSetupContent(
     onSeeNotes: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(EInkTheme.Global.paddingMedium)) {
-        SetupPlaceStep(number = 1, done = hasPermission, title = "Let BooxDay see your notes") {
+        SetupPlaceStep(number = 1, done = hasPermission, title = "Let DoodleFolio see your notes") {
             if (hasPermission) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -431,9 +431,9 @@ internal fun BooxNotesSetupContent(
             } else {
                 SetupStepText(
                     if (BooxNotesAccess.usesRuntimePermission) {
-                        "BooxDay reads your Boox notes from the tablet's storage, so they show on the days you wrote them. Allow storage access when Android asks."
+                        "DoodleFolio reads your Boox notes from the tablet's storage, so they show on the days you wrote them. Allow storage access when Android asks."
                     } else {
-                        "BooxDay reads your Boox notes from the tablet's storage, so they show on the days you wrote them. On the next screen, turn on Allow access to manage all files, then come back."
+                        "DoodleFolio reads your Boox notes from the tablet's storage, so they show on the days you wrote them. On the next screen, turn on Allow access to manage all files, then come back."
                     }
                 )
                 ActionButton(
@@ -607,7 +607,7 @@ internal fun OcrSettingsSection(
     }
 
     Text(
-        text = "BooxDay reads your handwritten pages with AI, so you can search them and notes can be matched to events by what they say.",
+        text = "DoodleFolio reads your handwritten pages with AI, so you can search them and notes can be matched to events by what they say.",
         fontSize = EInkTheme.Preferences.explanationFontSize,
         color = EInkTheme.Colors.darkGray
     )
@@ -1020,7 +1020,7 @@ private fun ClearIndexConfirmationPopup(
                 Spacer(modifier = Modifier.height(EInkTheme.Global.spacingLarge))
 
                 Text(
-                    text = "This removes what BooxDay has read from your handwritten pages:\n\n" +
+                    text = "This removes what DoodleFolio has read from your handwritten pages:\n\n" +
                             "• Recognized text from your handwriting\n" +
                             "• Discovered keywords and topics\n" +
                             "• Smart summaries and insights",

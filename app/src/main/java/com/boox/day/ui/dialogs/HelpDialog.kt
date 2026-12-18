@@ -382,7 +382,7 @@ private fun HelpContent(
 private fun QuickStartContent() {
     SectionHeader("Quick Start")
 
-    SectionSubtitle("Welcome to BooxDay.")
+    SectionSubtitle("Welcome to DoodleFolio.")
     BodyText("A daily planner for your Boox tablet: the calendar and the chosen day's events on top, and below them two tabs for that day.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
@@ -494,7 +494,7 @@ private fun TouchGesturesContent() {
     GestureItem(
         gesture = "Two-finger tap",
         action = "Paste",
-        details = "Pastes ink or an image you copied in BooxDay, or text copied in another app as a text box."
+        details = "Pastes ink or an image you copied in DoodleFolio, or text copied in another app as a text box."
     )
 
     GestureItem(
@@ -615,7 +615,7 @@ private fun TaskManagementContent() {
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
     SectionSubheader("Writing a Task")
-    BodyText("Write on a row with the pen. BooxDay reads handwritten tasks on the tablet, so search finds them. To type instead, tap › on an empty row.")
+    BodyText("Write on a row with the pen. DoodleFolio reads handwritten tasks on the tablet, so search finds them. To type instead, tap › on an empty row.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
@@ -642,7 +642,7 @@ private fun TaskManagementContent() {
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
     SectionSubheader("Start Your Day")
-    BodyText("The first time you open today's tasks, BooxDay lists the tasks from earlier days that aren't done. Move each to today, tomorrow or another day, mark it done or delete it, or move them all to today at once. Decide Later leaves them on their day; the task actions menu opens the list again (Start-the-day review).")
+    BodyText("The first time you open today's tasks, DoodleFolio lists the tasks from earlier days that aren't done. Move each to today, tomorrow or another day, mark it done or delete it, or move them all to today at once. Decide Later leaves them on their day; the task actions menu opens the list again (Start-the-day review).")
 
     // Task sync (Oct 2026): only in builds that have it (owner decision 36)
     if (TASK_SYNC_AVAILABLE) {
@@ -653,7 +653,7 @@ private fun TaskManagementContent() {
         BulletPoint("What syncs: a task's words (typed, or your handwriting as read), its done mark, its day or due date, and subtasks; with a CalDAV server also its priority and its own reminder time. Ink and time estimates stay on the tablet. Google Tasks deadlines and attachments stay on your phone: Google doesn't share them with other apps.")
         BulletPoint("With Microsoft To Do, subtasks are steps: only their words and done marks sync. Priority A is the star; B and C stay on the tablet. A task's own reminder time syncs too. Notes and attachments stay in To Do, and the Flagged email list isn't offered.")
         BulletPoint("Tasks from your phone come to their due day; tasks with no date come to today.")
-        BulletPoint("It syncs when you open BooxDay, about 10 seconds after you stop writing, with the cloud button, and in the background on Sync frequency while the tablet is awake (on BOOX, see Data & Troubleshooting).")
+        BulletPoint("It syncs when you open DoodleFolio, about 10 seconds after you stop writing, with the cloud button, and in the background on Sync frequency while the tablet is awake (on BOOX, see Data & Troubleshooting).")
         BulletPoint("Clearing or deleting a synced task deletes it on your phone's service too; more than 20 at once waits for your OK. Ticked tasks deleted on your phone stay on the tablet.")
         BulletPoint("iCloud can't be used: Apple doesn't share Reminders with other apps. Repeating tasks come to each day of the coming week with a CalDAV server, not with Google Tasks. With Microsoft To Do the next one comes when you tick the current one.")
     }
@@ -683,8 +683,8 @@ private fun CalendarSyncContent() {
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
-    SectionSubheader("Sharing to BooxDay")
-    BodyText("In another app, tap Share, then Add to BooxDay. Keep it as a note in today's Memos, or tap Find Events and Tasks to have your AI look for dates. Nothing goes to your AI unless you tap.")
+    SectionSubheader("Sharing to DoodleFolio")
+    BodyText("In another app, tap Share, then Add to DoodleFolio. Keep it as a note in today's Memos, or tap Find Events and Tasks to have your AI look for dates. Nothing goes to your AI unless you tap.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
@@ -706,13 +706,13 @@ private fun CalendarSyncContent() {
 
     SectionSubheader("Accounts (Settings → Calendar Accounts)")
     BulletPoint("Add Gmail Account, Add Workspace Account, Add Outlook.com Account or Add Work/School Account.")
-    BulletPoint("On the iCloud & more tab: Add iCloud, Fastmail, Nextcloud or Other Account. These sign in with a password made for BooxDay; the form says where to make it.")
+    BulletPoint("On the iCloud & more tab: Add iCloud, Fastmail, Nextcloud or Other Account. These sign in with a password made for DoodleFolio; the form says where to make it.")
     BulletPoint("A home server with its own security certificate asks Trust This Server? the first time.")
-    BulletPoint("Disconnect removes an account from BooxDay.")
+    BulletPoint("Disconnect removes an account from DoodleFolio.")
     BulletPoint("A new event goes to a Cloud Calendar when an account is connected. Under Save to, pick This device only to keep it out of your online calendars (with Multi-Device Sync on, your other BOOX tablets still get it).")
     BulletPoint("Events sync from two months back to three months ahead.")
     BulletPoint(
-        "BooxDay asks Google for little access to your calendar: only your events and your list of calendars." +
+        "DoodleFolio asks Google for little access to your calendar: only your events and your list of calendars." +
             if (TASK_SYNC_AVAILABLE) " Task Sync asks Google separately for Google Tasks, and Microsoft for Microsoft To Do, only when you turn it on." else ""
     )
 
@@ -732,7 +732,7 @@ private fun CalendarSyncContent() {
     SectionSubheader("Multi-Device Sync: What Goes Where")
     BulletItem("Copied to your other BOOX tablets", "memo pages (ink, typed text, pictures, backgrounds), tasks (handwritten and typed, ticks, dates, order, also ones that came from Google Tasks, Microsoft To Do or CalDAV), events saved as This device only, and most settings.")
     BulletItem("Each tablet gets itself", "Google, Outlook, iCloud and other online calendars: connect them on each tablet; a memo made for an event finds that event once the account is connected there. Task Sync with a task service is also turned on per tablet.")
-    BulletItem("Stays on each tablet", "BOOX Notes, BooxDay's links to them, and files linked in a memo (the link travels, the file doesn't). Sign-ins and your OpenRouter key never leave the tablet.")
+    BulletItem("Stays on each tablet", "BOOX Notes, DoodleFolio's links to them, and files linked in a memo (the link travels, the file doesn't). Sign-ins and your OpenRouter key never leave the tablet.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
@@ -790,21 +790,21 @@ private fun AiFeaturesContent() {
     SectionHeader("AI Features")
 
     SectionSubtitle("Optional, on your own OpenRouter account.")
-    BodyText("AI features run on your own OpenRouter account, so OpenRouter bills you, not BooxDay. Without credit on the account, BooxDay uses free models, which OpenRouter limits to a number of requests a day.")
+    BodyText("AI features run on your own OpenRouter account, so OpenRouter bills you, not DoodleFolio. Without credit on the account, DoodleFolio uses free models, which OpenRouter limits to a number of requests a day.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
     SectionSubheader("Setting Up (Settings → AI Settings)")
-    BulletItem("Connect OpenRouter", "BooxDay explains OpenRouter, then opens it in the browser: sign in or create an account, tap Authorize, then Open BooxDay. BooxDay saves the key and says \"AI is on\". Have a key already? Tap I already have a key and paste it.")
+    BulletItem("Connect OpenRouter", "DoodleFolio explains OpenRouter, then opens it in the browser: sign in or create an account, tap Authorize, then Open DoodleFolio. DoodleFolio saves the key and says \"AI is on\". Have a key already? Tap I already have a key and paste it.")
     BulletItem("Paying for AI", "Signing up is free. Free models need no credit but allow 50 requests a day (1,000 a day once you have bought \$10 of credit), and are often busy. Other models use credit you add on OpenRouter (openrouter.ai/settings/credits) by card, AliPay or USDC, from \$5. A key can have a spending limit.")
     BulletItem("AI Features", "The switch for voice input, the AI tools and reading pages for search. With it off, none of your data goes to OpenRouter.")
-    BulletItem("AI Models", "The model for each job: Reading handwriting, Voice, Writing and summaries, Planning and suggestions, Search indexing. If a model fails, BooxDay's choice answers.")
+    BulletItem("AI Models", "The model for each job: Reading handwriting, Voice, Writing and summaries, Planning and suggestions, Search indexing. If a model fails, DoodleFolio's choice answers.")
     BulletItem("AI options", "How many Smart Suggestions (Fewer, Normal or More), Vacation mode for lighter plans and suggestions while you're away, and switches for health and social ideas. Smart Suggestions, Optimize My Day and Sort by Priority follow them.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
     SectionSubheader("AI Tools in Memos")
-    BulletItem("Voice to Text", "Dictate; BooxDay adds punctuation and capitals, and lists where they are clear.")
+    BulletItem("Voice to Text", "Dictate; DoodleFolio adds punctuation and capitals, and lists where they are clear.")
     BulletItem("Recognize Handwriting", "Reads the page's ink: copy the text, replace the handwriting with it, or place it below.")
     BulletItem("Summarize and Translate", "The current page or all pages of the day.")
     BulletItem("Convert Memo to Tasks", "Finds tasks in your notes; tick the ones to add.")
@@ -822,8 +822,8 @@ private fun AiFeaturesContent() {
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
     SectionSubheader("How the AI Works")
-    BodyText("When you use an AI feature, only what it needs (page images, memo text, your tasks and events, or a voice clip) is sent to OpenRouter and the company that runs the model. BooxDay has no server of its own. Some free models may keep what they are sent. The AI doesn't learn from your use: each request carries what it needs, plus your AI options.")
-    BodyText("The first time you use Optimize My Day, Daily Summary, Weekly Summary or Smart Suggestions, BooxDay tells you which calendar details it sends to OpenRouter, and how to keep them private: paid models (AI Settings → AI Models) and Zero Data Retention in your OpenRouter account's privacy settings. Free models keep working.")
+    BodyText("When you use an AI feature, only what it needs (page images, memo text, your tasks and events, or a voice clip) is sent to OpenRouter and the company that runs the model. DoodleFolio has no server of its own. Some free models may keep what they are sent. The AI doesn't learn from your use: each request carries what it needs, plus your AI options.")
+    BodyText("The first time you use Optimize My Day, Daily Summary, Weekly Summary or Smart Suggestions, DoodleFolio tells you which calendar details it sends to OpenRouter, and how to keep them private: paid models (AI Settings → AI Models) and Zero Data Retention in your OpenRouter account's privacy settings. Free models keep working.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingLarge))
 }
@@ -837,12 +837,12 @@ private fun SmartLinkContent() {
     SectionHeader("Smart Link")
 
     SectionSubtitle("Your Boox notes, linked to your events.")
-    BodyText("BooxDay reads the notes you write in the Boox Notes app and suggests which calendar event each one belongs to.")
+    BodyText("DoodleFolio reads the notes you write in the Boox Notes app and suggests which calendar event each one belongs to.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
     SectionSubheader("Setting Up (Settings → BOOX Notes & Search)")
-    BulletPoint("Boox Notes Setup has three steps: let BooxDay see your notes (Open Android Settings), connect a calendar, and, if you like, read your handwriting.")
+    BulletPoint("Boox Notes Setup has three steps: let DoodleFolio see your notes (Open Android Settings), connect a calendar, and, if you like, read your handwriting.")
     BulletPoint("The Handwriting Search tab in Settings → BOOX Notes & Search reads memos, tasks and Boox Notes so you can search them. It needs an OpenRouter key and AI Features on; up to 1,000 pages a month are read. Linking notes by hand works without them.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
@@ -900,7 +900,7 @@ private fun VoiceInputContent() {
 
     TroubleshootingItem(
         problem = "Voice not working?",
-        solution = "Check the microphone permission in Android Settings → Apps → BooxDay → Permissions."
+        solution = "Check the microphone permission in Android Settings → Apps → DoodleFolio → Permissions."
     )
 
     TroubleshootingItem(
@@ -918,7 +918,7 @@ private fun VoiceInputContent() {
     SectionSubheader("Privacy & Data")
     BulletPoint("Google Speech: Google's speech service on the tablet. Google may process the audio on its servers.")
     BulletPoint("AI on OpenRouter: the audio clip goes to OpenRouter, on your own account, and to the company that runs the model.")
-    BodyText("BooxDay keeps no recordings: the audio is held in memory only until it is turned into text.")
+    BodyText("DoodleFolio keeps no recordings: the audio is held in memory only until it is turned into text.")
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -930,7 +930,7 @@ private fun EInkOptimizationContent() {
     SectionHeader("E-Ink & Sleep Screen")
 
     SectionSubtitle("Built for your Boox tablet.")
-    BodyText("BooxDay uses no animations and shows meaning in black and white only, which stays sharp in every refresh mode.")
+    BodyText("DoodleFolio uses no animations and shows meaning in black and white only, which stays sharp in every refresh mode.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
@@ -940,12 +940,12 @@ private fun EInkOptimizationContent() {
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
     SectionSubheader("My Day on Your Home Screen")
-    BodyText("A widget with today's events and tasks. On My Day Tall and Wide, tick a task from its box; a ticked task stays in view, struck through, while there's room, and tapping its box again unticks it. My Day Small (the one on 6 and 7 inch tablets) shows the next events and how many tasks are left. To add it: hold an empty spot on the Boox home screen, tap Widgets, then pick My Day under BooxDay (near the end of the list). Preferences shows whether it's on your home screen.")
+    BodyText("A widget with today's events and tasks. On My Day Tall and Wide, tick a task from its box; a ticked task stays in view, struck through, while there's room, and tapping its box again unticks it. My Day Small (the one on 6 and 7 inch tablets) shows the next events and how many tasks are left. To add it: hold an empty spot on the Boox home screen, tap Widgets, then pick My Day under DoodleFolio (near the end of the list). Preferences shows whether it's on your home screen.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
     SectionSubheader("My Day on Your Sleep Screen")
-    BodyText("Shows your day when you press the power button and the tablet sleeps, not when it's turned off (then Boox shows its own power-off image). Turn it on in Preferences (Boox tablets only; off at first), then choose what it shows: the month calendar, events, tasks and, on larger tablets, the memo page. The card says when the picture was last sent to Boox. It replaces your Boox sleep screen, and Boox doesn't let apps read that, so BooxDay asks for an image to go back to when you turn it off. Without one, Boox shows its own image.")
+    BodyText("Shows your day when you press the power button and the tablet sleeps, not when it's turned off (then Boox shows its own power-off image). Turn it on in Preferences (Boox tablets only; off at first), then choose what it shows: the month calendar, events, tasks and, on larger tablets, the memo page. The card says when the picture was last sent to Boox. It replaces your Boox sleep screen, and Boox doesn't let apps read that, so DoodleFolio asks for an image to go back to when you turn it off. Without one, Boox shows its own image.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
@@ -967,12 +967,12 @@ private fun TroubleshootingContent() {
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
     SectionSubheader("Backup (Settings → Data & Backup)")
-    BodyText("Your data is kept in BooxDay's private storage on the tablet. Create Backup saves a copy to Google Drive, OneDrive (in Apps › BooxDay) or Device Storage (Downloads or an SD card); Restore Backup brings one back. Cloud backup can also run by itself (Auto Backup), to one cloud at a time.")
+    BodyText("Your data is kept in DoodleFolio's private storage on the tablet. Create Backup saves a copy to Google Drive, OneDrive (in Apps › BooxDay) or Device Storage (Downloads or an SD card); Restore Backup brings one back. Cloud backup can also run by itself (Auto Backup), to one cloud at a time.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
     SectionSubheader("Daily Notes (Markdown)")
-    BodyText("Turn it on in Preferences: each day's events, tasks and memo text go into a Markdown file in Documents/BooxDay/Daily Notes, or a folder you choose, for other notes apps. Text you add outside BooxDay's part of the file is kept.")
+    BodyText("Turn it on in Preferences: each day's events, tasks and memo text go into a Markdown file in Documents/BooxDay/Daily Notes, or a folder you choose, for other notes apps. Text you add outside DoodleFolio's part of the file is kept.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
@@ -981,14 +981,14 @@ private fun TroubleshootingContent() {
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
-    SectionSubheader("If BooxDay Closes Unexpectedly")
+    SectionSubheader("If DoodleFolio Closes Unexpectedly")
     BodyText("At the next start, \"BooxDay closed unexpectedly\" offers Copy Report and Report on GitHub. Email addresses in the report are shortened.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
     TroubleshootingItem(
         problem = "Pen not writing?",
-        solution = "Close any open popup or menu: the pen doesn't write while one is open. If it still doesn't write, close BooxDay and open it again."
+        solution = "Close any open popup or menu: the pen doesn't write while one is open. If it still doesn't write, close DoodleFolio and open it again."
     )
 
     TroubleshootingItem(
@@ -998,8 +998,8 @@ private fun TroubleshootingContent() {
 
     // BOOX freezing (Nov 2026, owner decision 73)
     TroubleshootingItem(
-        problem = "Reminders missing, or nothing syncs while BooxDay is closed?",
-        solution = "BOOX freezes apps it thinks you're done with, and a frozen BooxDay can't remind you or sync. Open Apps, tap the snowflake at the top and switch BooxDay off. Leave BooxDay with Home, not the ✕ in Recents. While the tablet sleeps, BOOX turns Wi-Fi off, so syncing waits until it wakes."
+        problem = "Reminders missing, or nothing syncs while DoodleFolio is closed?",
+        solution = "BOOX freezes apps it thinks you're done with, and a frozen DoodleFolio can't remind you or sync. Open Apps, tap the snowflake at the top and switch DoodleFolio off. Leave DoodleFolio with Home, not the ✕ in Recents. While the tablet sleeps, BOOX turns Wi-Fi off, so syncing waits until it wakes."
     )
 
     TroubleshootingItem(
@@ -1028,8 +1028,8 @@ private fun SupportContent() {
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
-    SectionSubheader("Why BooxDay Is Free")
-    BodyText("BooxDay has no ads, no subscription and nothing to unlock. It's open source and made by one person, for people who plan their days on a BOOX.")
+    SectionSubheader("Why DoodleFolio Is Free")
+    BodyText("DoodleFolio has no ads, no subscription and nothing to unlock. It's open source and made by one person, for people who plan their days on a BOOX.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
@@ -1037,7 +1037,7 @@ private fun SupportContent() {
     BulletPoint("Time for new features, like the ones in each update")
     BulletPoint("Fixes for new BOOX tablets and firmware updates")
     BulletPoint("Fixes for the bugs you report")
-    BulletPoint("The OpenRouter credit used to test BooxDay's AI")
+    BulletPoint("The OpenRouter credit used to test DoodleFolio's AI")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 

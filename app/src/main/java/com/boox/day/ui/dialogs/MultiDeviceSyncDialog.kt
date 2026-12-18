@@ -253,7 +253,7 @@ fun MultiDeviceSyncDialog(onDismiss: () -> Unit) {
     fun connectOneDrivePersonal() {
         val activity = context.findActivity()
         if (activity == null) {
-            feedbackMessage = "Open this screen from BooxDay's main window to sign in."
+            feedbackMessage = "Open this screen from DoodleFolio's main window to sign in."
             isErrorFeedback = true
             return
         }
@@ -435,7 +435,7 @@ fun MultiDeviceSyncDialog(onDismiss: () -> Unit) {
                             isErrorFeedback = true
                         }
                         is SyncRunResult.Failed -> {
-                            feedbackMessage = "Connected, but the first sync is incomplete. BooxDay will retry."
+                            feedbackMessage = "Connected, but the first sync is incomplete. DoodleFolio will retry."
                             isErrorFeedback = true
                             screen = SyncDialogScreen.ConnectedDashboard
                         }
@@ -460,7 +460,7 @@ fun MultiDeviceSyncDialog(onDismiss: () -> Unit) {
                             isErrorFeedback = true
                         }
                         is SyncRunResult.Failed -> {
-                            feedbackMessage = "Sync couldn't finish. BooxDay will retry."
+                            feedbackMessage = "Sync couldn't finish. DoodleFolio will retry."
                             isErrorFeedback = true
                         }
                     }
@@ -508,7 +508,7 @@ fun MultiDeviceSyncDialog(onDismiss: () -> Unit) {
                 scope.launch {
                     val diag = withContext(Dispatchers.IO) { DeviceSyncRuntime.buildDiagnosticsText(context) }
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                    cm?.setPrimaryClip(ClipData.newPlainText("BooxDay Sync Log", diag))
+                    cm?.setPrimaryClip(ClipData.newPlainText("DoodleFolio Sync Log", diag))
                     feedbackMessage = "Sync log copied to clipboard."
                     isErrorFeedback = false
                 }
@@ -1268,7 +1268,7 @@ private fun OptionsAndRecoverySection(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(
-            text = "While BooxDay is open",
+            text = "While DoodleFolio is open",
             fontSize = EInkTheme.Typography.bodyMedium,
             fontWeight = FontWeight.Bold,
             color = EInkTheme.Colors.primary
@@ -1282,7 +1282,7 @@ private fun OptionsAndRecoverySection(
 
     // Background schedule when closed
     Text(
-        text = "When BooxDay is closed",
+        text = "When DoodleFolio is closed",
         fontSize = EInkTheme.Typography.bodyMedium,
         fontWeight = FontWeight.Bold,
         color = EInkTheme.Colors.primary
@@ -1342,7 +1342,7 @@ private fun ChooseCloudSection(
         color = EInkTheme.Colors.primary
     )
     Text(
-        text = "BooxDay has no servers: it all goes through a BooxDay/Sync folder in your own cloud. Online calendar " +
+        text = "DoodleFolio has no servers: it all goes through a BooxDay/Sync folder in your own cloud. Online calendar " +
             "accounts and BOOX Notes aren't copied: each tablet connects to those itself.",
         fontSize = EInkTheme.Typography.bodySmall,
         color = EInkTheme.Colors.darkGray
@@ -1542,7 +1542,7 @@ private fun MergePreviewSection(
     val summaryText = when {
         !hasCloudData -> "This tablet is the first device in this sync folder. Your existing memos (${step.preview.localPageCount}), tasks (${step.preview.localTaskCount}), and local events (${step.preview.localEventCount}) will upload to BooxDay/Sync."
         !hasLocalData -> "Existing synced notes found from $remotePeersText. Everything will download to this tablet."
-        else -> "Both this tablet and your cloud ($remotePeersText) have notes. BooxDay will safely merge both without overwriting either side."
+        else -> "Both this tablet and your cloud ($remotePeersText) have notes. DoodleFolio will safely merge both without overwriting either side."
     }
     Text(
         text = summaryText,

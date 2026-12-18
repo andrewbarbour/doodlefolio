@@ -121,7 +121,7 @@ internal fun SupportCard(
             verticalArrangement = Arrangement.spacedBy(EInkTheme.Global.paddingMedium)
         ) {
             SupportText(
-                "BooxDay is free: no ads, no subscription, nothing to unlock. It's made by one person, " +
+                "DoodleFolio is free: no ads, no subscription, nothing to unlock. It's made by one person, " +
                     "for people who plan their days on a BOOX."
             )
             SupportText(
@@ -129,7 +129,7 @@ internal fun SupportCard(
                     "you help keep the best calendar for BOOX growing: new features, support for new tablets " +
                     "and firmware, and fixes when something breaks."
             )
-            SupportText("It's never required, and BooxDay stays free for everyone. Thank you for using it.")
+            SupportText("It's never required, and DoodleFolio stays free for everyone. Thank you for using it.")
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,

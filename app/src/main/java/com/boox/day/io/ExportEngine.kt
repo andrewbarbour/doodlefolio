@@ -175,9 +175,9 @@ class ExportEngine(
     }
 
     private fun pdfTitleOf(target: ExportTarget): String? = when (target) {
-        is ExportTarget.Days -> "BooxDay notes, ${datesLabel(target.from, target.to)}"
-        is ExportTarget.DayPages -> "BooxDay notes, ${longDate(target.date)}"
-        is ExportTarget.Page -> dayPageRepo.getDateByPageId(target.pageId)?.let { "BooxDay notes, ${longDate(it)}" }
+        is ExportTarget.Days -> "DoodleFolio notes, ${datesLabel(target.from, target.to)}"
+        is ExportTarget.DayPages -> "DoodleFolio notes, ${longDate(target.date)}"
+        is ExportTarget.Page -> dayPageRepo.getDateByPageId(target.pageId)?.let { "DoodleFolio notes, ${longDate(it)}" }
         is ExportTarget.Book -> null
     }
 
@@ -465,7 +465,7 @@ class ExportEngine(
                     if (dayDate != null) {
                         // Day page - use date and page index
                         val pageIndex = dayPageRepo.getPageIndexForDay(target.pageId)?.plus(1) ?: 1
-                        "BooxDay $dayDate p$pageIndex"
+                        "DoodleFolio $dayDate p$pageIndex"
                     } else {
                         // Quick page (neither book nor day)
                         val timeStamp = getReadableUtcTimestamp()
@@ -476,10 +476,10 @@ class ExportEngine(
 
             is ExportTarget.DayPages -> {
                 // Multi-page day export - use date as base name
-                "BooxDay ${target.date}"
+                "DoodleFolio ${target.date}"
             }
 
-            is ExportTarget.Days -> "BooxDay ${target.from} to ${target.to}"
+            is ExportTarget.Days -> "DoodleFolio ${target.from} to ${target.to}"
         }
     }
 
@@ -605,7 +605,7 @@ class ExportEngine(
             [[../attachments/BooxDay/Pages/booxday-page-$pageId.png]]
             [[BooxDay Link][booxday://page-$pageId]]
         """.trimIndent()
-        clipboard.setPrimaryClip(ClipData.newPlainText("BooxDay Page Link", text))
+        clipboard.setPrimaryClip(ClipData.newPlainText("DoodleFolio Page Link", text))
     }
 
     private fun copyBookPdfLink(context: Context, bookId: String, bookName: String) {
@@ -614,7 +614,7 @@ class ExportEngine(
             [[../attachments/BooxDay/Notebooks/$bookName.pdf]]
             [[BooxDay Book Link][booxday://book-$bookId]]
         """.trimIndent()
-        clipboard.setPrimaryClip(ClipData.newPlainText("BooxDay Book PDF Link", text))
+        clipboard.setPrimaryClip(ClipData.newPlainText("DoodleFolio Book PDF Link", text))
     }
 
     /* -------------------- Utilities -------------------- */

@@ -77,7 +77,7 @@ internal object OneDriveSignIn {
     fun errorText(e: Throwable, network: NetworkState = NetworkStatus.current()): String = when {
         e is SignInCancelledException -> "Sign-in was cancelled."
         e is AccountNotFoundException -> "This tablet isn't signed in to that account any more. Choose Personal Account or Work or School Account."
-        e is MsalDeclinedScopeException -> "Microsoft didn't allow BooxDay to use OneDrive. Try again, or ask your admin to approve BooxDay."
+        e is MsalDeclinedScopeException -> "Microsoft didn't allow DoodleFolio to use OneDrive. Try again, or ask your admin to approve DoodleFolio."
         e is MsalUnsupportedBrokerException -> "This work account needs Microsoft Authenticator or Company Portal on the tablet."
         e is MsalIntuneAppProtectionPolicyRequiredException -> "Your organization allows only company-approved apps to use its OneDrive."
         network == NetworkState.NONE -> AiProblem.NO_NETWORK.message

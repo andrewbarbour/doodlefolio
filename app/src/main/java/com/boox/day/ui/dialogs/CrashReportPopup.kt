@@ -74,7 +74,7 @@ private fun CrashReportPopup(report: CrashReport) {
                         modifier = Modifier.size(24.dp)
                     )
                     Text(
-                        text = "BooxDay closed unexpectedly",
+                        text = "DoodleFolio closed unexpectedly",
                         fontSize = EInkTheme.PopupOverlay.titleFontSize,
                         fontWeight = FontWeight.Bold,
                         color = EInkTheme.PopupOverlay.titleColor

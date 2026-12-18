@@ -77,7 +77,7 @@ enum class StartupPermission(val icon: ImageVector, val title: String, val why: 
     ),
     MICROPHONE(
         Icons.Default.Mic, "Microphone",
-        "Only while you tap the mic to dictate. BooxDay isn't that curious."
+        "Only while you tap the mic to dictate. DoodleFolio isn't that curious."
     )
 }
 
@@ -234,7 +234,7 @@ internal fun StartupPermissionsCard(
             color = EInkTheme.PopupOverlay.titleColor
         )
         Text(
-            text = "BooxDay works without these. It just works better with them. Flip what you like, skip what you don't.",
+            text = "DoodleFolio works without these. It just works better with them. Flip what you like, skip what you don't.",
             fontSize = EInkTheme.Typography.bodyMedium,
             color = EInkTheme.Colors.primary
         )

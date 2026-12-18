@@ -310,7 +310,7 @@ object AppUpdateGate {
         }
         if (!AppUpdateInstaller.canInstall(app)) {
             AppUpdateInstaller.openInstallPermission(app)
-            state = State.Failed(null, "Allow installs from BooxDay, then tap the debug button again.")
+            state = State.Failed(null, "Allow installs from DoodleFolio, then tap the debug button again.")
             return
         }
         job?.cancel()

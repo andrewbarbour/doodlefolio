@@ -201,7 +201,7 @@ class MultiDeviceSyncRenderTest {
     fun diagnosticsText_containsMetadataOnly_andZeroSecrets() {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val diag = DeviceSyncRuntime.buildDiagnosticsText(context)
-        assertTrue(diag.contains("BooxDay Multi-Device Sync Diagnostics"))
+        assertTrue(diag.contains("DoodleFolio Multi-Device Sync Diagnostics"))
         assertTrue(diag.contains("Device ID prefix:"))
         assertFalse(diag.contains("password", ignoreCase = true))
         assertFalse(diag.contains("Bearer", ignoreCase = true))

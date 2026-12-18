@@ -268,7 +268,7 @@ fun ModelPickerPopup(job: AiJob, onDismiss: () -> Unit) {
                     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                         item(key = "boox-day-choice") {
                             ModelRow(
-                                title = "BooxDay's choice: $defaultName",
+                                title = "DoodleFolio's choice: $defaultName",
                                 detail = "Tested models, with backups. Follows app updates.",
                                 selected = selectedKey == BOOX_DAY_CHOICE,
                                 inUse = currentPick == null || inUseId != currentPick.id
@@ -321,7 +321,7 @@ fun ModelPickerPopup(job: AiJob, onDismiss: () -> Unit) {
                 // ── Buttons: BooxDay's choice saves at once; a model goes to its settings ──
                 val selectedModel = snapshot?.models?.firstOrNull { it.id == selectedKey }
                 when {
-                    selectedKey == BOOX_DAY_CHOICE && currentKey == BOOX_DAY_CHOICE -> DisabledReason("BooxDay's choice is already in use.")
+                    selectedKey == BOOX_DAY_CHOICE && currentKey == BOOX_DAY_CHOICE -> DisabledReason("DoodleFolio's choice is already in use.")
                     selectedKey != BOOX_DAY_CHOICE && selectedModel == null -> DisabledReason("Pick a model first.")
                 }
                 Row(
@@ -392,14 +392,14 @@ private fun ColumnScope.ModelSettingsStep(
         Text(text = OpenRouterModelCatalog.priceLine(model), fontSize = EInkTheme.Typography.bodyMedium, color = EInkTheme.Colors.darkGray)
         if (model.isFree) {
             Text(
-                text = "Free models can be busy or reach their daily limit. BooxDay's choice answers when they do.",
+                text = "Free models can be busy or reach their daily limit. DoodleFolio's choice answers when they do.",
                 fontSize = EInkTheme.Typography.bodyMedium,
                 color = EInkTheme.Colors.darkGray
             )
         }
         if (OpenRouterAccount.isFreeOnly() && !model.isFree) {
             Text(
-                text = "Your account has no credit: this model won't answer until you add credit. BooxDay's free models answer meanwhile.",
+                text = "Your account has no credit: this model won't answer until you add credit. DoodleFolio's free models answer meanwhile.",
                 fontSize = EInkTheme.Typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
                 color = EInkTheme.Colors.primary

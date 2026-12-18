@@ -18,7 +18,7 @@ class SignInErrorTextTest {
             SignInErrorText.google(7, online)
         )
         assertEquals(
-            "Google didn't accept BooxDay's sign-in (code 10). This is a setup problem in BooxDay, " +
+            "Google didn't accept DoodleFolio's sign-in (code 10). This is a setup problem in DoodleFolio, " +
                 "not your account. Please report it on GitHub.",
             SignInErrorText.google(10, online)
         )

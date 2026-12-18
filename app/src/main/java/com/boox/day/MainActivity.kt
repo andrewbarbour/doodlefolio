@@ -148,7 +148,7 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        Log.i(TAG, "BooxDay started")
+        Log.i(TAG, "DoodleFolio started")
 
 
         val snackState = SnackState()
@@ -182,7 +182,7 @@ class MainActivity : ComponentActivity() {
                     StartupDiagnostics.reportFatal(
                         stage = com.boox.day.startup.StartupStage.SETTINGS_LOAD,
                         throwable = outcome.error,
-                        summary = "BooxDay couldn't read your saved settings. Tap Retry so your settings aren't reset to defaults."
+                        summary = "DoodleFolio couldn't read your saved settings. Tap Retry so your settings aren't reset to defaults."
                     )
                     com.boox.day.diagnostics.StartReport.mark("Settings load failed", outcome.error)
                     return@launch

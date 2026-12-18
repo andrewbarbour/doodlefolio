@@ -125,7 +125,7 @@ object LastAiProblem {
     /** Puts [text] of [problem] on the clipboard (AI Settings → AI Models, owner's choice). */
     fun copy(context: Context, problem: Problem) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("BooxDay AI problem", text(problem)))
+        clipboard.setPrimaryClip(ClipData.newPlainText("DoodleFolio AI problem", text(problem)))
         Toast.makeText(context, "Details copied", Toast.LENGTH_SHORT).show()
     }
 

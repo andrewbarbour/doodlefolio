@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -310,23 +311,24 @@ fun Router(preloadStartTab: Boolean) {
                         )
                     }
 
-                    // Disclaimer at bottom
+                    // What the app is, at the bottom (DoodleFolio rebrand, Dec 2026)
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .offset(y = (-48).dp),
+                            .offset(y = (-48).dp)
+                            .padding(horizontal = 40.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "An independent app for Boox devices",
-                            fontSize = 14.sp,
+                            text = "Your digital notebook, daily planner and task manager.",
+                            fontSize = 15.sp,
                             color = Color.Black,
                             textAlign = TextAlign.Center
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Made for Boox lovers, by Boox lovers",
-                            fontSize = 14.sp,
+                            text = "Capture your thoughts, organize your day and get things done.",
+                            fontSize = 15.sp,
                             color = Color.Black,
                             textAlign = TextAlign.Center
                         )

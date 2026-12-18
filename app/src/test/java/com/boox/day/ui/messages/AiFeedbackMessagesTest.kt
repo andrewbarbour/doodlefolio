@@ -51,7 +51,8 @@ class AiFeedbackMessagesTest {
         val long = splashTaglines.filter { it.length > 50 }
         assertTrue("Taglines over 50 characters: $long", long.isEmpty())
         assertEquals(splashTaglines.size, splashTaglines.map { it.lowercase() }.toSet().size)
-        assertTrue(splashTaglines.size >= 30)
+        // DoodleFolio rebrand (Dec 2026): the owner chose four lines
+        assertTrue(splashTaglines.size >= 4)
         // BooxDay is a black and white daily planner
         assertTrue(splashTaglines.none { it.contains("shades of gray", true) || it.contains("frames per second", true) })
     }

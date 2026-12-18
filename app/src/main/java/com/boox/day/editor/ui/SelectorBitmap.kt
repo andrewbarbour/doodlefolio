@@ -64,6 +64,7 @@ import com.boox.day.ui.theme.EInkTheme
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Copy
 import compose.icons.feathericons.Scissors
+import compose.icons.feathericons.Share2
 
 val strokeStyle = Stroke(
     width = 2f,
@@ -253,6 +254,7 @@ fun SelectedBitmap(
                 LassoSelectionBar(
                     onCut = { controlTower.cutSelectionToClipboard(context) },
                     onCopy = { controlTower.copySelectionToClipboard(context) },
+                    onShare = { selectionState.selectedBitmap?.let { com.boox.day.io.shareBitmap(context, it) } },
                     onDuplicate = { controlTower.duplicateSelection() },
                     onDelete = { controlTower.deleteSelection() },
                     onRead = { DrawCanvas.openHandwritingRecognitionSignal.tryEmit(Unit) },
@@ -300,6 +302,8 @@ fun SelectedBitmap(
 internal fun LassoSelectionBar(
     onCut: () -> Unit,
     onCopy: () -> Unit,
+    /** Shares the selection as a PNG with a transparent background (Dec 2026). Null: no button. */
+    onShare: (() -> Unit)? = null,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
     onRead: () -> Unit,
@@ -333,6 +337,16 @@ internal fun LassoSelectionBar(
                 modifier = Modifier.size(buttonSize),
                 iconSize = iconSize
             )
+            if (onShare != null) {
+                ToolbarButton(
+                    vectorIcon = FeatherIcons.Share2,
+                    contentDescription = "Share",
+                    isSelected = false,
+                    onSelect = onShare,
+                    modifier = Modifier.size(buttonSize),
+                    iconSize = iconSize
+                )
+            }
             ToolbarButton(
                 iconId = R.drawable.stack_48px,
                 contentDescription = "Duplicate",

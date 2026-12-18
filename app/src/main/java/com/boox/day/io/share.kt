@@ -6,12 +6,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
 import android.net.Uri
-import androidx.core.app.ShareCompat
 import androidx.core.content.FileProvider
-import androidx.core.graphics.createBitmap
 import com.boox.day.TAG
 import com.boox.day.diagnostics.Log
 import java.io.File
@@ -19,41 +15,20 @@ import java.io.FileOutputStream
 import java.io.IOException
 
 
+/**
+ * Shares a lasso selection as a PNG (Dec 2026): a transparent background, so only the ink, pictures
+ * and text boxes go into the other app.
+ */
 fun shareBitmap(context: Context, bitmap: Bitmap) {
-    val bmpWithBackground = createBitmap(bitmap.width, bitmap.height)
-    val canvas = Canvas(bmpWithBackground)
-    canvas.drawColor(Color.WHITE)
-    canvas.drawBitmap(bitmap, 0f, 0f, null)
-
-    val cachePath = File(context.cacheDir, "images")
-    Log.i(TAG, cachePath.toString())
-    cachePath.mkdirs()
-    try {
-        val stream = FileOutputStream(File(cachePath, "share.png"))
-        bmpWithBackground.compress(Bitmap.CompressFormat.PNG, 100, stream)
-        stream.close()
-    } catch (e: IOException) {
-        e.printStackTrace()
-        return
-    }
-
-    val bitmapFile = File(cachePath, "share.png")
-    val contentUri = FileProvider.getUriForFile(
-        context,
-        "com.boox.day.provider", //(use your app signature + ".provider" )
-        bitmapFile
-    )
-
-    // Use ShareCompat for safe sharing
-    val shareIntent = ShareCompat.IntentBuilder.from(context as Activity)
-        .setStream(contentUri)
+    val contentUri = saveBitmapToCache(context, bitmap, "selection.png") ?: return
+    val send = Intent(Intent.ACTION_SEND)
         .setType("image/png")
-        .intent
-        .apply {
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-
-    context.startActivity(Intent.createChooser(shareIntent, "Choose an app"))
+        .putExtra(Intent.EXTRA_STREAM, contentUri)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    send.clipData = ClipData.newRawUri("", contentUri)
+    val chooser = Intent.createChooser(send, "Share")
+    if (context !is Activity) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    context.startActivity(chooser)
 }
 
 
@@ -77,18 +52,16 @@ fun copyBitmapToClipboard(context: Context, bitmap: Bitmap) {
     clipboard.setPrimaryClip(clipData)
 }
 
-private fun saveBitmapToCache(context: Context, bitmap: Bitmap): Uri? {
-    val bmpWithBackground = createBitmap(bitmap.width, bitmap.height)
-    val canvas = Canvas(bmpWithBackground)
-    canvas.drawColor(Color.WHITE)
-    canvas.drawBitmap(bitmap, 0f, 0f, null)
+/** Saves [bitmap] as a PNG as it is: what isn't drawn stays transparent (Dec 2026; it used to be filled white). */
+private fun saveBitmapToCache(context: Context, bitmap: Bitmap, name: String = "share.png"): Uri? {
+    val bmpWithBackground = bitmap
 
     val cachePath = File(context.cacheDir, "images")
     Log.i(TAG, cachePath.toString())
     cachePath.mkdirs()
     try {
         val stream =
-            FileOutputStream("$cachePath/share.png")
+            FileOutputStream(File(cachePath, name))
         bmpWithBackground.compress(
             Bitmap.CompressFormat.PNG,
             100,
@@ -97,9 +70,10 @@ private fun saveBitmapToCache(context: Context, bitmap: Bitmap): Uri? {
         stream.close()
     } catch (e: IOException) {
         e.printStackTrace()
+        return null
     }
 
-    val bitmapFile = File(cachePath, "share.png")
+    val bitmapFile = File(cachePath, name)
     return FileProvider.getUriForFile(
         context,
         "com.boox.day.provider", //(use your app signature + ".provider" )

@@ -294,7 +294,7 @@ internal fun SettingsMenuContent(
             )
         }
         SettingsMenuItemWithIcon("Help", Icons.AutoMirrored.Filled.Help) { onHelp() }
-        SettingsMenuItemWithIcon("Support BooxDay", Icons.Default.LocalCafe) {
+        SettingsMenuItemWithIcon("Support the Developers", Icons.Default.LocalCafe) {
             SupportPopup.open()
             onClose()
         }

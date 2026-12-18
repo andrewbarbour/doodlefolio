@@ -6,24 +6,21 @@
 
     <!-- About - Our Story -->
     <string name="about_story_title">Our Story</string>
-    <string name="about_story_content">BooxDay started with a simple wish: a calendar that truly belongs on an e-ink device. We fell in love with Boox tablets — the paper-like display, the wacom-grade stylus — but kept reaching for our phones to manage schedules. That didn\'t feel right.\n\nAfter waiting for a solution that never came, we built what we wished existed: a planner designed for e-ink with stylus-optimized UI, zero animations, and handwriting integration. This is the first calendar with native Boox SDK integration and the first to integrate with Boox Notes.</string>
+    <string name="about_story_content">DoodleFolio began with a search. Its developer wanted one place to handwrite notes, plan the day and keep track of tasks with a pen. The closest match he could find was BooxDay, and it was built for another platform.\n\nBooxDay is open source, so he ported it. He reworked the pen input, the colors and the touch controls so the app feels at home on everyday Android devices, and on TCL NXTPAPER tablets in particular.\n\nDoodleFolio keeps what made BooxDay so good and keeps building on it, with new tools added as they prove useful in daily life.</string>
 
     <!-- About - Our Philosophy -->
     <string name="about_philosophy_title">Our Philosophy</string>
     <string name="about_philosophy_content">BooxDay is built by a solo developer as a labor of love, and is now free and open source. The author uses BooxDay every single day — juggling life as a professional, student, husband, father, and community contributor.\n\nOne rule from the start: no calendar without stylus support. The paper-like writing experience is why we buy e-ink tablets.\n\nWe believe exceptional hardware deserves equally exceptional software built with genuine care for users. We\'re fans first, developers second. Every feature asks one question: \"Does this make the Boox experience better?\"</string>
 
     <!-- About - Support (Buy Me a Coffee) -->
-    <string name="about_support_title">Support BooxDay</string>
-    <string name="about_support_content">BooxDay is free and made by one person. If it makes your days easier, a cup of coffee helps keep the best calendar for BOOX growing. It\'s never required: BooxDay stays free for everyone.</string>
+    <string name="about_support_title">Support the Developers</string>
+    <string name="about_support_content">DoodleFolio is still new, and it is based on BooxDay. Most of what you use here, from the calendar to the handwriting and the tasks, started there.\n\nBooxDay was built by a solo developer who put a great deal of time and care into it, then shared it with everyone for free. DoodleFolio would not exist without that work.\n\nPlease support him if you are able. Your coffee goes directly to the developer of BooxDay. It is never required, and DoodleFolio stays free for everyone.</string>
     <string name="about_support_link">Buy Me a Coffee</string>
     <string name="about_support_qr">Scan the code to pay on your phone, or tap below.</string>
 
     <!-- About - Features -->
     <string name="about_features_title">Features</string>
-    <string name="about_feature_1">Designed for e-ink</string>
-    <string name="about_feature_2">Optimized for Boox devices</string>
     <string name="about_feature_3">Full stylus support</string>
-    <string name="about_feature_4">First-ever Boox Notes integration</string>
     <string name="about_feature_5">Google, Outlook, iCloud &amp; CalDAV calendar sync</string>
     <string name="about_feature_6">Dual canvas: Memos + Tasks</string>
     <string name="about_feature_7">AI voice-to-event &amp; voice-to-task</string>

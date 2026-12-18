@@ -39,8 +39,8 @@ import com.boox.day.ui.components.EinkSecondaryButton
 import com.boox.day.ui.theme.EInkTheme
 
 /**
- * "Support BooxDay" (Oct 2026): a short thank-you pitch with the Buy Me a Coffee link and its QR code.
- * Opened from the Settings menu, About's header and Help's Support BooxDay topic; shown by
+ * "Support the Developers" (Oct 2026): a short thank-you pitch with the Buy Me a Coffee link and its QR code.
+ * Opened from the Settings menu, About's header and Help's Support the Developers topic; shown by
  * [SupportPopupHost] in MainScreen, so it stays up after the Settings menu closes and opens above
  * About or Help.
  */
@@ -108,7 +108,7 @@ internal fun SupportCard(
                 modifier = Modifier.size(24.dp)
             )
             Text(
-                text = "Support BooxDay",
+                text = "Support the Developers",
                 fontSize = EInkTheme.PopupOverlay.titleFontSize,
                 fontWeight = FontWeight.Bold,
                 color = EInkTheme.PopupOverlay.titleColor
@@ -121,13 +121,12 @@ internal fun SupportCard(
             verticalArrangement = Arrangement.spacedBy(EInkTheme.Global.paddingMedium)
         ) {
             SupportText(
-                "DoodleFolio is free: no ads, no subscription, nothing to unlock. It's made by one person, " +
-                    "for people who plan their days on a BOOX."
+                "DoodleFolio is still new, and it is based on BooxDay. BooxDay was built by a solo developer " +
+                    "who put a great deal of time and care into it, then shared it with everyone for free."
             )
             SupportText(
-                "If it makes your days a little easier, you can buy me a coffee. For the price of a cup, " +
-                    "you help keep the best calendar for BOOX growing: new features, support for new tablets " +
-                    "and firmware, and fixes when something breaks."
+                "DoodleFolio would not exist without that work. Please support him if you are able: your coffee " +
+                    "goes directly to the developer of BooxDay."
             )
             SupportText("It's never required, and DoodleFolio stays free for everyone. Thank you for using it.")
             Row(

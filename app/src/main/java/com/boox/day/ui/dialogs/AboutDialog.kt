@@ -64,15 +64,11 @@ fun AboutDialog(
     val dialogShape = RoundedCornerShape(EInkTheme.ModernDialog.cornerRadius)
     val versionLabel = "Version ${BuildConfig.VERSION_NAME}"
     val highlightItems = listOf(
-        stringResource(R.string.about_feature_1),
         stringResource(R.string.about_feature_3),
         stringResource(R.string.about_feature_5)
     )
     val featureItems = listOf(
-        stringResource(R.string.about_feature_1),
-        stringResource(R.string.about_feature_2),
         stringResource(R.string.about_feature_3),
-        stringResource(R.string.about_feature_4),
         stringResource(R.string.about_feature_5),
         stringResource(R.string.about_feature_6),
         stringResource(R.string.about_feature_7),
@@ -615,7 +611,7 @@ internal fun CheckForUpdatesButton(checking: Boolean, onClick: () -> Unit) {
 
 /**
  * About → Support (Oct 2026), beside Check for Updates: an outlined button with a coffee cup that opens
- * the Support BooxDay popup ([SupportPopup]). Outlined so Check for Updates stays the main button.
+ * the Support the Developers popup ([SupportPopup]). Outlined so Check for Updates stays the main button.
  */
 @Composable
 internal fun SupportButton(onClick: () -> Unit) {

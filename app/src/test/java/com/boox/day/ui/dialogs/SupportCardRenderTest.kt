@@ -30,7 +30,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * The Support BooxDay popup (Oct 2026) drawn at the Go 10.3's and the Go 6's density, saved to
+ * The Support the Developers popup (Oct 2026) drawn at the Go 10.3's and the Go 6's density, saved to
  * app/build/support-previews/ for review on the PC. Checks it fits the Go 6's screen without scrolling.
  */
 @RunWith(RobolectricTestRunner::class)

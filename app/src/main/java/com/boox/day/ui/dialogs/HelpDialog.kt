@@ -96,7 +96,7 @@ fun HelpDialog(
             HelpSection("E-Ink & Sleep Screen", Icons.Default.PhoneAndroid),
             HelpSection("Data & Troubleshooting", Icons.Default.Warning),
             HelpSection("Key Legends", Icons.Default.VpnKey),
-            HelpSection("Support BooxDay", Icons.Default.LocalCafe)
+            HelpSection("Support the Developers", Icons.Default.LocalCafe)
         )
     }
 
@@ -404,7 +404,7 @@ private fun QuickStartContent() {
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
     SectionSubheader("Settings")
-    BodyText("The Settings menu has Preferences, Calendar & Sync, Calendar Accounts, Task Sync, AI Settings, Voice-to-Text, Data & Backup, BOOX Notes & Search, Help, Support BooxDay and About. A dot next to an item marks a setting worth a look first.")
+    BodyText("The Settings menu has Preferences, Calendar & Sync, Calendar Accounts, Task Sync, AI Settings, Voice-to-Text, Data & Backup, BOOX Notes & Search, Help, Support the Developers and About. A dot next to an item marks a setting worth a look first.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingLarge))
 }
@@ -1016,32 +1016,29 @@ private fun TroubleshootingContent() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// SECTION 13: SUPPORT BOOXDAY
+// SECTION 13: SUPPORT THE DEVELOPERS
 // Buy Me a Coffee (Oct 2026): its own topic after Key Legends (owner, 30 Oct 2026)
 // ═══════════════════════════════════════════════════════════════════════════════
 
 @Composable
 private fun SupportContent() {
-    SectionHeader("Support BooxDay")
+    SectionHeader("Support the Developers")
 
-    SectionSubtitle("For the price of a cup of coffee, you help keep the best calendar for BOOX growing.")
+    SectionSubtitle("DoodleFolio is based on BooxDay, built by a solo developer. Please support him if you are able.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
     SectionSubheader("Why DoodleFolio Is Free")
-    BodyText("DoodleFolio has no ads, no subscription and nothing to unlock. It's open source and made by one person, for people who plan their days on a BOOX.")
+    BodyText("DoodleFolio has no ads, no subscription and nothing to unlock. It's still new, it's open source, and it builds on BooxDay, which its developer shared with everyone for free.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
-    SectionSubheader("How a Coffee Helps")
-    BulletPoint("Time for new features, like the ones in each update")
-    BulletPoint("Fixes for new BOOX tablets and firmware updates")
-    BulletPoint("Fixes for the bugs you report")
-    BulletPoint("The OpenRouter credit used to test DoodleFolio's AI")
+    SectionSubheader("Where Your Coffee Goes")
+    BodyText("It goes directly to the developer of BooxDay. DoodleFolio would not exist without that work.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
-    SectionSubheader("How to Buy Me a Coffee")
+    SectionSubheader("How to Buy a Coffee")
     BodyText("Tap Buy Me a Coffee to open the page in your browser, or scan the code with your phone and pay there. Any amount helps.")
     WebsiteLink("Buy Me a Coffee", ProjectInfo.SUPPORT_URL)
     Image(
@@ -1049,12 +1046,12 @@ private fun SupportContent() {
         contentDescription = "QR code for ${ProjectInfo.SUPPORT_URL}",
         modifier = Modifier.size(132.dp)
     )
-    BodyText("It's never required: BooxDay stays free for everyone, with or without a coffee.")
+    BodyText("It's never required: DoodleFolio stays free for everyone, with or without a coffee.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
     SectionSubheader("Other Ways to Help")
-    BodyText("Tell a friend with a BOOX about BooxDay, or report a bug or an idea on GitHub (Settings → About → Report a Bug).")
+    BodyText("Tell a friend about DoodleFolio, or report a bug or an idea on GitHub (Settings → About → Report a Bug).")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingLarge))
 }

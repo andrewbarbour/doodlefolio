@@ -17,10 +17,21 @@ import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material.icons.filled.PostAdd
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
+import com.boox.day.editor.ui.CardTyping
+import com.boox.day.editor.ui.CompactKeyboard
+import com.boox.day.editor.ui.KeyboardToggle
+import com.boox.day.editor.ui.TypingTarget
+import com.boox.day.editor.ui.typeInto
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
@@ -42,13 +53,26 @@ sealed class VoiceTextAction {
  * Allows user to edit the text and choose where to place it.
  * Optimized for e-ink display with black/white theme.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun VoiceTextResultDialog(
     transcribedText: String,
     onAction: (VoiceTextAction) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var editedText by remember { mutableStateOf(transcribedText) }
+    var field by remember { mutableStateOf(TextFieldValue(transcribedText, TextRange(transcribedText.length))) }
+    val editedText = field.text
+    // The task card's small keyboard (18 Dec 2026), opened and closed by the icon beside the title
+    val focus = remember { FocusRequester() }
+    val typing = remember {
+        CardTyping().also {
+            it.fallback = TypingTarget(
+                edit = { op -> field = op(field) },
+                focus = { runCatching { focus.requestFocus() } },
+                enter = { field = typeInto(field, "\n") }
+            )
+        }
+    }
 
     // E-Ink: Use Popup instead of Dialog to avoid system scrim/dimming
     Popup(
@@ -86,20 +110,27 @@ fun VoiceTextResultDialog(
                         fontWeight = FontWeight.Bold,
                         color = EInkTheme.ModernDialog.titleColor
                     )
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Close, "Close", modifier = Modifier.size(20.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        KeyboardToggle(typing)
+                        Spacer(Modifier.width(8.dp))
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Default.Close, "Close", modifier = Modifier.size(20.dp))
+                        }
                     }
                 }
 
                 Spacer(Modifier.height(12.dp))
 
                 // Editable text field
+                // While the small keyboard is open the system one stays shut
+                InterceptPlatformTextInput(typing.imeBlocker) {
                 OutlinedTextField(
-                    value = editedText,
-                    onValueChange = { editedText = it },
+                    value = field,
+                    onValueChange = { field = it },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 80.dp, max = 150.dp),
+                        .heightIn(min = 80.dp, max = 150.dp)
+                        .focusRequester(focus),
                     label = { Text("Transcribed Text") },
                     colors = TextFieldDefaults.outlinedTextFieldColors(
                         focusedBorderColor = EInkTheme.Colors.primary,
@@ -108,6 +139,8 @@ fun VoiceTextResultDialog(
                         focusedLabelColor = EInkTheme.Colors.primary
                     )
                 )
+                }
+                if (typing.open) CompactKeyboard(typing)
 
                 Spacer(Modifier.height(16.dp))
 

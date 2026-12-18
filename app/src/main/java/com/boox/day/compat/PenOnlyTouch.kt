@@ -53,6 +53,9 @@ object PenOnlyTouch {
     /** The gear's area in the main window, or null when it isn't on screen. */
     @Volatile var gearBounds: android.graphics.RectF? = null
 
+    /** The selected text box (with its corners) in the main window: a finger may move it too (18 Dec 2026). */
+    @Volatile var textBoxBounds: android.graphics.RectF? = null
+
     private var settingsSession = false
     private val sessionWindows = ArrayList<java.lang.ref.WeakReference<View>>()
 
@@ -66,10 +69,11 @@ object PenOnlyTouch {
         return sessionWindows.isNotEmpty()
     }
 
-    /** The main window's exemption: a touch on the gear. A touch elsewhere with no settings window left ends the session. */
+    /** The main window's exemption: a touch on the gear or the selected text box. A touch elsewhere with no settings window left ends the session. */
     fun mainWindowExempt(e: MotionEvent): Boolean {
         val gear = gearBounds
         if (gear != null && gear.contains(e.x, e.y)) return true
+        if (textBoxBounds?.contains(e.x, e.y) == true) return true
         if (e.actionMasked == MotionEvent.ACTION_DOWN && settingsSession && !sessionWindowShowing()) settingsSession = false
         return false
     }

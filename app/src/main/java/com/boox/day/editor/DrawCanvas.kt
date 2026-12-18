@@ -1227,6 +1227,7 @@ class DrawCanvas(
         val wasCaptured = androidPenInput.isCaptured
         if (!isAttachedToWindow || !hasWindowFocus() || !surfaceReady || surfaceSetupInProgress ||
             !rawDrawingOpened || !touchHelper.isRawDrawingInputEnabled || !state.isDrawing ||
+            state.textBoxState.selectedTextBox != null ||  // the pen moves the box (TextBoxOverlay)
             memoModeChanged.value != isMemosCanvas || isCanvasInputBlockedByOverlay() ||
             isStartupRawDrawingCaptureBlocked()) {
             cancelAndroidPen()

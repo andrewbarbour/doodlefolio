@@ -198,7 +198,10 @@ class EditorState(
     fun closeAllMenus() = menuStates.closeAll()
 
     fun checkForSelectionsAndMenus() {
-        val shouldBeDrawing = !menuStates.anyMenuOpen && !selectionState.isNonEmpty()
+        // A selected text box too (Dec 2026): closing the voice popup switched drawing back on, and the
+        // pen then drew over the box instead of moving it
+        val shouldBeDrawing = !menuStates.anyMenuOpen && !selectionState.isNonEmpty() &&
+            textBoxState.selectedTextBox == null
         if (isDrawing != shouldBeDrawing) {
             log.d("Drawing state should be: $shouldBeDrawing (menus open: ${menuStates.anyMenuOpen}, selection active: ${selectionState.isNonEmpty()})")
             isDrawing = shouldBeDrawing
@@ -215,7 +218,9 @@ class EditorState(
         updateOpenedPage(id)
         closeAllMenus()
         selectionState.reset()
+        val hadTextBox = textBoxState.selectedTextBox != null
         textBoxState.reset()
+        if (hadTextBox) checkForSelectionsAndMenus()
     }
 }
 

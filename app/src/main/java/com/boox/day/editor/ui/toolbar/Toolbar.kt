@@ -762,8 +762,8 @@ fun SharedToolbar(
                         // Create text annotation at a default position (top-left with margin)
                         val annotation = TextAnnotation(
                             content = action.text,
-                            x = 50f,
-                            y = 100f,
+                            x = activeState.pageView.scroll.x + 50f,
+                            y = activeState.pageView.scroll.y + 100f,
                             width = 600f,
                             height = 150f,
                             fontSize = 48f,
@@ -772,7 +772,8 @@ fun SharedToolbar(
                             sourceStrokeIds = null,
                             spans = voiceResultSpans,
                             sourceFormat = if (voiceResultSpans != null) "rich" else "plain"
-                        )
+                        ).let { it.copy(height = com.boox.day.editor.drawing.heightForText(it)) }
+                        com.boox.day.data.PageDataManager.addTextAnnotation(pageId, annotation)
 
                         // SELECT the text box immediately so toolbar appears
                         state?.textBoxState?.selectTextBox(annotation)
@@ -818,7 +819,7 @@ fun SharedToolbar(
                                 sourceStrokeIds = null,
                                 spans = voiceResultSpans,
                                 sourceFormat = if (voiceResultSpans != null) "rich" else "plain"
-                            )
+                            ).let { it.copy(height = com.boox.day.editor.drawing.heightForText(it)) }
 
                             // Add to PageDataManager for the new page
                             com.boox.day.data.PageDataManager.addTextAnnotation(newPageId, annotation)
@@ -836,6 +837,8 @@ fun SharedToolbar(
                             // already sets openPageId to the new page)
                             state?.refreshDayPageInfo()
                             controlTower?.navigateToPage(newPageId)
+                            // Selected there too, ready to be moved
+                            controlTower?.selectTextBoxWhenOpen(newPageId, annotation)
 
                             android.widget.Toast.makeText(context, "Text placed on new page", android.widget.Toast.LENGTH_SHORT).show()
                             toolbarLog.i("Voice text placed on new page (${action.text.length} chars)")

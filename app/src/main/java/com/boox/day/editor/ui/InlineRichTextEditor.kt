@@ -128,6 +128,11 @@ fun InlineRichTextEditor(
                     // Remove default View padding so the visual content
                     // matches the non-editing Text rendering.
                     setPadding(0, 0, 0, 0)
+                    // A pen drag moves the box (TextBoxOverlay); Android's write-to-type would take it
+                    if (android.os.Build.VERSION.SDK_INT >= 33) isAutoHandwritingEnabled = false
+                    // Off isn't enough on Android 16: a pen drag over any editable field is still cancelled, to
+                    // say handwriting isn't available. With no handwriting area the field is left alone.
+                    if (android.os.Build.VERSION.SDK_INT >= 34) setHandwritingBoundsOffsets(-1e5f, -1e5f, -1e5f, -1e5f)
 
                     // Apply initial rich formatting (spans) so the editor
                     // visually matches the text on the canvas.

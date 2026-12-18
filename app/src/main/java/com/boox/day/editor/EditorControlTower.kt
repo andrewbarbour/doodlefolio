@@ -862,51 +862,26 @@ class EditorControlTower(
 
         logEditorControlTower.d("saveAndExitTextBox: saving text box ${selectedTextBox.id}")
 
-        // If editing, save the edited content first
-        if (textBoxState.editingTextBox != null) {
-            val editedText = textBoxState.currentEditText ?: selectedTextBox.content
-            val editedSpans = if (textBoxState.currentSpans.isNotEmpty()) {
+        // One final version with everything: edited text, style, size and position. (Saving the text and
+        // the position separately let the second save undo the first.)
+        val editing = textBoxState.editingTextBox != null
+        val moved = textBoxState.textBoxDisplaceOffset ?: androidx.compose.ui.unit.IntOffset.Zero
+        val updated = selectedTextBox.copy(
+            content = if (editing) textBoxState.currentEditText ?: selectedTextBox.content else selectedTextBox.content,
+            spans = if (editing && textBoxState.currentSpans.isNotEmpty()) {
                 com.boox.day.data.model.RichTextSpanSerializer.encode(textBoxState.currentSpans)
             } else {
                 selectedTextBox.spans
-            }
-
-            val updated = selectedTextBox.copy(
-                content = editedText,
-                spans = editedSpans
-            )
-
-            // Update PageDataManager
-            com.boox.day.data.PageDataManager.removeTextAnnotation(selectedTextBox.pageId, selectedTextBox.id)
-            com.boox.day.data.PageDataManager.addTextAnnotation(selectedTextBox.pageId, updated)
-
-            // Save to database
-            scope.launch(Dispatchers.IO) {
-                val textRepo = TextAnnotationRepository(page.context)
-                textRepo.update(updated)
-            }
-
-            textBoxState.stopEditing()
+            },
+            x = selectedTextBox.x + moved.x,
+            y = selectedTextBox.y + moved.y
+        )
+        com.boox.day.data.PageDataManager.removeTextAnnotation(selectedTextBox.pageId, selectedTextBox.id)
+        com.boox.day.data.PageDataManager.addTextAnnotation(selectedTextBox.pageId, updated)
+        scope.launch(Dispatchers.IO) {
+            TextAnnotationRepository(page.context).update(updated)
         }
-
-        // Apply any displacement (position changes)
-        val displaceOffset = textBoxState.textBoxDisplaceOffset
-        if (displaceOffset != null && (displaceOffset.x != 0 || displaceOffset.y != 0)) {
-            val newX = selectedTextBox.x + displaceOffset.x
-            val newY = selectedTextBox.y + displaceOffset.y
-
-            val updated = selectedTextBox.copy(x = newX, y = newY)
-
-            // Update PageDataManager
-            com.boox.day.data.PageDataManager.removeTextAnnotation(selectedTextBox.pageId, selectedTextBox.id)
-            com.boox.day.data.PageDataManager.addTextAnnotation(selectedTextBox.pageId, updated)
-
-            // Save to database
-            scope.launch(Dispatchers.IO) {
-                val textRepo = TextAnnotationRepository(page.context)
-                textRepo.update(updated)
-            }
-        }
+        if (editing) textBoxState.stopEditing()
 
         // Clear selection and reset state
         textBoxState.reset()
@@ -914,6 +889,21 @@ class EditorControlTower(
 
         // Refresh canvas
         scope.launch {
+            DrawCanvas.forceUpdate.emit(null)
+        }
+    }
+
+    /** Selects a text box just placed on [pageId] once that page is open, ready to be moved. */
+    fun selectTextBoxWhenOpen(pageId: String, annotation: TextAnnotation) {
+        scope.launch(Dispatchers.Main) {
+            val open = kotlinx.coroutines.withTimeoutOrNull(5_000L) {
+                while (state.currentPageId != pageId || page.currentPageId != pageId ||
+                    page.loadState != PageView.LoadState.Ready) kotlinx.coroutines.delay(50)
+                true
+            }
+            if (open == null) return@launch
+            state.textBoxState.selectTextBox(annotation)
+            state.isDrawing = false
             DrawCanvas.forceUpdate.emit(null)
         }
     }

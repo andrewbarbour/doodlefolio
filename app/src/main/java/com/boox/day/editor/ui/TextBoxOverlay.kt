@@ -9,6 +9,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -40,7 +42,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -133,9 +139,8 @@ fun TextBoxOverlay(
     val textBoxRect =
         controlTower.page.toScreenCoordinates(textBoxState.textBoxRect ?: return)
 
-    // IDENTICAL pattern: get start offset
-    val textBoxStartOffset =
-        controlTower.page.applyZoom(textBoxState.textBoxStartOffset ?: IntOffset(0, 0))
+    // The box's corner on screen: from the rect, which takes the page's scroll into account
+    val textBoxStartOffset = IntOffset(textBoxRect.left, textBoxRect.top)
 
     // Calculate box size in screen coordinates for drawing.
     // DRAG_PADDING was previously adding extra vertical space above/below the
@@ -179,6 +184,10 @@ fun TextBoxOverlay(
                 )
             }) {
 
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            onDispose { com.boox.day.compat.PenOnlyTouch.textBoxBounds = null }
+        }
+
         // Enforce drawing disabled while selection is active
         androidx.compose.runtime.SideEffect {
             controlTower.setIsDrawing(false)
@@ -199,21 +208,16 @@ fun TextBoxOverlay(
                         style = strokeStyle
                     )
                 }
-                // IDENTICAL drag handling to SelectedBitmap
-                .pointerInput(Unit) {
-                    detectDragGestures { change, dragAmount ->
-                        change.consume()
-
-                        // FIX: Use current state as base, not the captured local variable
-                        val currentDisplace = controlTower.page.applyZoom(
-                            textBoxState.textBoxDisplaceOffset ?: IntOffset.Zero
-                        )
-
-                        textBoxState.textBoxDisplaceOffset =
-                            controlTower.page.removeZoom(
-                                currentDisplace + dragAmount.round()
-                            )
-                    }
+                // Drag anywhere in the text to move it, also while it is being edited
+                .pointerInput(controlTower, textBoxState) {
+                    detectTextBoxMove(controlTower, textBoxState) { keepTextBoxPlace(controlTower, textBoxState, scope, textAnnotationRepository) }
+                }
+                // "Pen only" lets a finger through here, corners included
+                .onGloballyPositioned { c ->
+                    val r = c.boundsInWindow()
+                    val edge = with(density) { EInkTheme.TextBoxOverlay.handleTouchSize.toPx() } / 2
+                    com.boox.day.compat.PenOnlyTouch.textBoxBounds =
+                        android.graphics.RectF(r.left - edge, r.top - edge, r.right + edge, r.bottom + edge)
                 }
         ) {
             // Inner Box positions text content at correct visual location
@@ -298,7 +302,8 @@ fun TextBoxOverlay(
         }
 
         // Resize handles at corners
-        val handleSize = EInkTheme.TextBoxOverlay.handleSize
+        // The square is small; the area that takes the pen or a finger is larger
+        val handleSize = EInkTheme.TextBoxOverlay.handleTouchSize
         val handleSizePx = with(density) { handleSize.toPx() }
         val halfHandle = handleSizePx / 2
 
@@ -319,20 +324,25 @@ fun TextBoxOverlay(
                     }
                     .size(handleSize)
                     .zIndex(-100f)  // Below everything else
-                    .background(EInkTheme.Colors.background)
                     .drawBehind {
+                        val square = EInkTheme.TextBoxOverlay.handleSize.toPx()
+                        val corner = Offset((size.width - square) / 2, (size.height - square) / 2)
+                        drawRect(color = EInkTheme.Colors.background, topLeft = corner, size = Size(square, square))
                         drawRect(
                             color = EInkTheme.TextBoxOverlay.handleColor,
+                            topLeft = corner,
+                            size = Size(square, square),
                             style = androidx.compose.ui.graphics.drawscope.Stroke(width = EInkTheme.TextBoxOverlay.borderWidth.value)
                         )
                     }
-                    .pointerInput(handleType) {
+                    .pointerInput(handleType, controlTower, textBoxState) {
                         detectDragGestures(
                             onDragStart = {
                                 textBoxState.startResizing(handleType, it.x, it.y)
                             },
                             onDragEnd = {
                                 textBoxState.stopResizing()
+                                keepTextBoxPlace(controlTower, textBoxState, scope, textAnnotationRepository)
                             },
                             onDrag = { change, dragAmount ->
                                 change.consume()
@@ -818,6 +828,61 @@ fun TextBoxOverlay(
 }
 
 // Helper functions - keep logic separate from composable
+
+/**
+ * Moves the text box with a drag that starts anywhere in it, pen or finger (18 Dec 2026). It watches
+ * ahead of the text inside (Initial pass), so it also works while the text is being edited: there a
+ * quick drag moves the box, and a long press still selects words.
+ */
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectTextBoxMove(
+    controlTower: EditorControlTower,
+    textBoxState: com.boox.day.editor.state.TextBoxState,
+    onMoved: () -> Unit
+) = awaitEachGesture {
+    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+    val start = textBoxState.textBoxDisplaceOffset ?: IntOffset.Zero
+    var moved = Offset.Zero
+    var dragging = false
+    while (true) {
+        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+        if (!change.pressed) {
+            if (dragging) {
+                change.consume()
+                onMoved()
+            }
+            break
+        }
+        moved += change.positionChange()
+        if (!dragging) {
+            if (textBoxState.editingTextBox != null &&
+                change.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) break
+            dragging = moved.getDistance() > viewConfiguration.touchSlop
+        }
+        if (dragging) {
+            change.consume()
+            // From the whole drag, so slow movement isn't lost to rounding
+            textBoxState.textBoxDisplaceOffset = start + (moved / controlTower.page.zoomLevel.value).round()
+        }
+    }
+}
+
+/** Saves where a drag or a resize left the box, so closing the app with it still selected loses nothing. */
+private fun keepTextBoxPlace(
+    controlTower: EditorControlTower,
+    textBoxState: com.boox.day.editor.state.TextBoxState,
+    scope: kotlinx.coroutines.CoroutineScope,
+    textAnnotationRepository: TextAnnotationRepository
+) {
+    val box = textBoxState.selectedTextBox ?: return
+    val moved = textBoxState.textBoxDisplaceOffset ?: IntOffset.Zero
+    val updated = box.copy(x = box.x + moved.x, y = box.y + moved.y)
+    textBoxState.updateSelectedTextBox(updated)
+    textBoxState.textBoxDisplaceOffset = IntOffset.Zero
+    val pageId = controlTower.getCurrentPageId()
+    PageDataManager.removeTextAnnotation(pageId, updated.id)
+    PageDataManager.addTextAnnotation(pageId, updated)
+    scope.launch(Dispatchers.IO) { textAnnotationRepository.update(updated) }
+}
 
 private fun applyTextBoxDisplace(
     controlTower: EditorControlTower,

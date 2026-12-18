@@ -960,7 +960,8 @@ object EInkTheme {
 
     /** Text box selection overlay */
     object TextBoxOverlay {
-        val handleSize = 10.dp
+        val handleSize = 12.dp
+        val handleTouchSize = 32.dp  // what the pen or a finger can grab, centered on the corner
         val handleColor = Colors.primary
         val borderWidth = 0.5.dp
         val borderColor = Colors.primary

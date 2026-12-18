@@ -384,6 +384,20 @@ fun drawDebugRectWithLabels(
 }
 
 
+/** The height [annotation] needs to show all of its text (Dec 2026), at least its present height. */
+fun heightForText(annotation: TextAnnotation): Float {
+    val width = (annotation.width - annotation.padding * 2).toInt()
+    if (width <= 0 || annotation.content.isEmpty()) return annotation.height
+    val paint = TextPaint().apply {
+        textSize = annotation.fontSize
+        typeface = getTypeface(annotation.fontFamily, annotation.fontWeight, annotation.fontStyle)
+    }
+    val text: CharSequence = if (annotation.spans.isNullOrEmpty()) annotation.content
+    else RichTextConverter.jsonToSpanned(annotation.content, annotation.spans, annotation.fontSize)
+    val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, width).setIncludePad(true).build()
+    return maxOf(annotation.height, layout.height + annotation.padding * 2)
+}
+
 /**
  * Draw a single text annotation on the canvas.
  * Rendering priority:

@@ -298,10 +298,37 @@ fun handleSelect(
         val selectedImages = selectImagesFromPath(page.images, selectionPath)
         val selectedAttachments = selectAttachmentsFromPath(page.attachments, selectionPath)
 
-        if (selectedStrokes.isEmpty() && selectedImages.isEmpty() && selectedAttachments.isEmpty()) return
+        if (selectedStrokes.isEmpty() && selectedImages.isEmpty() && selectedAttachments.isEmpty()) {
+            // Nothing drawn there: a text box, circled or tapped, is selected to move or edit (Dec 2026)
+            val textBox = textBoxAt(points, com.boox.day.data.PageDataManager.getTextAnnotations(page.currentPageId)) ?: return
+            scope.launch(kotlinx.coroutines.Dispatchers.Main) {
+                editorState.textBoxState.selectTextBox(textBox)
+                editorState.isDrawing = false
+                DrawCanvas.forceUpdate.emit(null)
+            }
+            return
+        }
 
         selectImagesStrokesAndAttachments(scope, page, editorState, selectedImages, selectedStrokes, selectedAttachments)
 
         // TODO collocate with control tower ?
+    }
+}
+
+/** The top text box whose middle is inside the lasso's bounds, or that the middle of the lasso (or a tap) is on. */
+internal fun textBoxAt(
+    points: List<SimplePointF>,
+    boxes: List<com.boox.day.data.db.TextAnnotation>
+): com.boox.day.data.db.TextAnnotation? {
+    if (points.isEmpty()) return null
+    val left = points.minOf { it.x }
+    val right = points.maxOf { it.x }
+    val top = points.minOf { it.y }
+    val bottom = points.maxOf { it.y }
+    val x = (left + right) / 2
+    val y = (top + bottom) / 2
+    return boxes.findLast { b ->
+        (x in b.x..(b.x + b.width) && y in b.y..(b.y + b.height)) ||
+            ((b.x + b.width / 2) in left..right && (b.y + b.height / 2) in top..bottom)
     }
 }

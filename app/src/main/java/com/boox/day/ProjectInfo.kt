@@ -23,5 +23,5 @@ object ProjectInfo {
     const val SUPPORT_URL = "https://buymeacoffee.com/booxday"
 
     /** Return page for Connect OpenRouter (gh-pages branch); OpenRouter only returns to https pages */
-    const val CONNECT_PAGE_URL = "https://fortolano.github.io/booxday/openrouter/"
+    const val CONNECT_PAGE_URL = "https://andrewbarbour.github.io/doodlefolio/openrouter/"
 }

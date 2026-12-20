@@ -40,10 +40,10 @@ class OpenRouterConnectTest {
         val params = url.substringAfter('?').split('&').associate {
             it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), "UTF-8")
         }
-        assertEquals("https://fortolano.github.io/booxday/openrouter/", params["callback_url"])
+        assertEquals("https://andrewbarbour.github.io/doodlefolio/openrouter/", params["callback_url"])
         assertEquals("chal-lenge", params["code_challenge"])
         assertEquals("S256", params["code_challenge_method"])
-        assertEquals("BooxDay", params["key_label"])
+        assertEquals("DoodleFolio", params["key_label"])
         assertEquals("st_ate", params["state"])
     }
 

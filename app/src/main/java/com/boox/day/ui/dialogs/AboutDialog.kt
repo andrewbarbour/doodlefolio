@@ -313,7 +313,8 @@ fun AboutDialog(
 internal fun AboutHeader(
     versionLabel: String,
     onDismiss: () -> Unit,
-    appName: String = stringResource(R.string.app_name)  // AboutHeaderRenderTest has no app resources
+    appName: String = stringResource(R.string.app_name),  // AboutHeaderRenderTest has no app resources
+    showUpdates: Boolean = ProjectInfo.UPDATES_ENABLED
 ) {
     val context = LocalContext.current
     val nameAndVersion: @Composable (Modifier) -> Unit = { modifier ->
@@ -350,7 +351,7 @@ internal fun AboutHeader(
         }
     }
     val buttons: @Composable () -> Unit = {
-        CheckForUpdatesButton(
+        if (showUpdates) CheckForUpdatesButton(
             checking = AppUpdateGate.state is AppUpdateGate.State.Checking,
             onClick = { AppUpdateGate.checkNow(context) }
         )
@@ -360,7 +361,7 @@ internal fun AboutHeader(
         // Palma 3 (~407 dp window, 8 Dec 2026 audit): the two buttons and the close icon took the
         // whole row and printed "BooxDay" and the version one letter per line, down half the window.
         // Narrower than ABOUT_HEADER_ONE_ROW_MIN_WIDTH the name gets its own line and the buttons go on the next.
-        if (maxWidth < ABOUT_HEADER_ONE_ROW_MIN_WIDTH) {
+        if (showUpdates && maxWidth < ABOUT_HEADER_ONE_ROW_MIN_WIDTH) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

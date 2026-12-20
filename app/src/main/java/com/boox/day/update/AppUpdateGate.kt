@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.boox.day.BuildConfig
+import com.boox.day.ProjectInfo
 import com.boox.day.data.datastore.GlobalAppSettings
 import com.boox.day.editor.DrawCanvas
 import com.boox.day.ui.SnackConf
@@ -114,6 +115,7 @@ object AppUpdateGate {
         val app = context.applicationContext
         scope.launch(Dispatchers.IO) { removeOldDownloads(app) }
         announceIfUpdated(app)
+        if (!ProjectInfo.UPDATES_ENABLED) return
         scope.launch {
             delay(LAUNCH_DELAY_MS)
             checkAutomatically(app)
@@ -125,6 +127,7 @@ object AppUpdateGate {
      * Otherwise, when the app has been running for over a day since the last check, check again.
      */
     fun onResume(context: Context) {
+        if (!ProjectInfo.UPDATES_ENABLED) return
         val app = context.applicationContext
         val current = state
         if (current is State.NeedsPermission) {
@@ -156,7 +159,7 @@ object AppUpdateGate {
 
     /** About → Check for Updates. [pretendVersion]: debug builds test the flow as an older version. */
     fun checkNow(context: Context, pretendVersion: String? = null) {
-        if (job?.isActive == true) return
+        if (!ProjectInfo.UPDATES_ENABLED || job?.isActive == true) return
         val app = context.applicationContext
         state = State.Checking
         job = scope.launch {
@@ -273,7 +276,7 @@ object AppUpdateGate {
             }
             if (notes.isEmpty()) {
                 SnackState.globalSnackFlow.tryEmit(
-                    SnackConf(text = "BooxDay was updated to ${BuildConfig.VERSION_NAME}.", duration = SnackConf.DURATION_STANDARD)
+                    SnackConf(text = "DoodleFolio was updated to ${BuildConfig.VERSION_NAME}.", duration = SnackConf.DURATION_STANDARD)
                 )
                 return@launch
             }

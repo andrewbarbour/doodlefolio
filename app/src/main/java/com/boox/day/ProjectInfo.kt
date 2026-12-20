@@ -4,6 +4,14 @@ package com.boox.day
 object ProjectInfo {
     const val REPO_URL = "https://github.com/fortolano/booxday"
     const val RELEASES_URL = "$REPO_URL/releases"
+
+    /**
+     * In-app updates are off (Dec 2026): the only releases to check are BooxDay's, which are another app
+     * signed with another key. Turn this on once DoodleFolio publishes releases, after pointing
+     * update/AppUpdateChecker at them.
+     */
+    const val UPDATES_ENABLED = false
+
     const val ISSUES_URL = "$REPO_URL/issues"
     const val LICENSE_URL = "$REPO_URL/blob/main/LICENSE"
     const val NOTABLE_URL = "https://github.com/olup/notable"

@@ -69,7 +69,7 @@ class AboutHeaderRenderTest {
                                 .background(Color.White)
                                 .onGloballyPositioned { bounds["header"] = it.boundsInRoot() }
                         ) {
-                            AboutHeader(versionLabel = "Version 1.0.48", onDismiss = {}, appName = "BooxDay")
+                            AboutHeader(versionLabel = "Version 1.0.48", onDismiss = {}, appName = "BooxDay", showUpdates = true)
                         }
                         for (checking in listOf(false, true)) {
                             Box(Modifier.padding(16.dp).onGloballyPositioned { bounds["button-$checking"] = it.boundsInRoot() }) {

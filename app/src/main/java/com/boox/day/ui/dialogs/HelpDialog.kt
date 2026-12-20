@@ -976,11 +976,6 @@ private fun TroubleshootingContent() {
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
-    SectionSubheader("Updates")
-    BodyText("A while after it starts, BooxDay checks for a new version: Update Now installs it, Not Now asks again the next day. You can also check in Settings → About → Check for Updates. After an update, What's new shows once.")
-
-    Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
-
     SectionSubheader("If DoodleFolio Closes Unexpectedly")
     BodyText("At the next start, \"BooxDay closed unexpectedly\" offers Copy Report and Report on GitHub. Email addresses in the report are shortened.")
 

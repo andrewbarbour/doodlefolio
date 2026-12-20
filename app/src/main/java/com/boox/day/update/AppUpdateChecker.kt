@@ -2,6 +2,7 @@ package com.boox.day.update
 
 import com.boox.day.diagnostics.Log
 import com.boox.day.BuildConfig
+import com.boox.day.ProjectInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -69,7 +70,7 @@ object AppUpdateChecker {
     }
 
     /** Asks GitHub for the latest release; [currentVersion] is what it is compared with. */
-    suspend fun check(currentVersion: String = BuildConfig.VERSION_NAME): Result = withContext(Dispatchers.IO) {
+    suspend fun check(currentVersion: String = BuildConfig.VERSION_NAME): Result = if (!ProjectInfo.UPDATES_ENABLED) Result.Failed("Updates are off") else withContext(Dispatchers.IO) {
         try {
             client.newCall(gitHubRequest(LATEST_URL)).execute().use { response ->
                 if (!response.isSuccessful) return@withContext Result.Failed("HTTP ${response.code}")
@@ -88,7 +89,7 @@ object AppUpdateChecker {
      * after an update installed by hand, when the in-app updater saved none. Null when GitHub can't
      * be reached or has no such release; asked once, never retried.
      */
-    suspend fun releaseNotesFor(version: String): List<String>? = withContext(Dispatchers.IO) {
+    suspend fun releaseNotesFor(version: String): List<String>? = if (!ProjectInfo.UPDATES_ENABLED) null else withContext(Dispatchers.IO) {
         try {
             client.newCall(gitHubRequest(TAG_URL_PREFIX + version)).execute().use { response ->
                 if (!response.isSuccessful) return@withContext null

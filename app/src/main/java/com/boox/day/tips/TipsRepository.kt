@@ -11,7 +11,7 @@ package com.boox.day.tips
  * Checked against the app on 29 Oct 2026 (1.0.47): every menu path and label exists, one tip
  * per feature, and the newer features (full screen, two-finger move, Cross out = done,
  * Start-the-day review, Search, sleep screen, daily notes for Obsidian, Connect OpenRouter,
- * AI Models, Check for Updates) have theirs. TipsRepositoryTest checks ids, length and
+ * AI Models) have theirs. TipsRepositoryTest checks ids, length and
  * Settings paths. Wording follows Help (ui/dialogs/HelpDialog.kt).
  */
 object TipsRepository {
@@ -427,11 +427,6 @@ object TipsRepository {
         Tip(
             id = "general_backup",
             message = "Settings → Data & Backup saves a backup to Google Drive, OneDrive or the tablet. Auto Backup does it for you.",
-            contexts = setOf(TipContext.GENERAL)
-        ),
-        Tip(
-            id = "general_updates",
-            message = "BooxDay checks for new versions itself. Settings → About → Check for Updates looks now.",
             contexts = setOf(TipContext.GENERAL)
         ),
         Tip(

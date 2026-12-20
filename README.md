@@ -62,7 +62,7 @@ Every feature request is evaluated the same way: does it make the product better
 DoodleFolio is still new, and there is no public download yet. Until there is one on the [Releases](../../releases) page, build it from source as below.
 
 - **If you have BooxDay installed:** both apps use the same package name (`com.boox.day`), so they can't be installed side by side. Back up your data, then uninstall BooxDay first.
-- **Updates:** the app's own update check still looks at BooxDay's releases. Don't install an update it offers: that would be BooxDay, not DoodleFolio.
+- **Updates:** the app doesn't check for updates yet. Install a newer version over the old one. Your data is kept when both are signed with the same key.
 
 ## Build from source
 

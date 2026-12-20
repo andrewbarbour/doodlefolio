@@ -51,11 +51,13 @@
     <string name="widget_preview_month_year">December 2026</string>
     <string name="widget_preview_events_summary">4 events</string>
     <string name="widget_preview_tasks_badge">3 tasks left</string>
-    <string name="widget_preview_all_day">All day · Conference prep</string>
-    <string name="widget_preview_event_1_time">1:30 PM</string>
-    <string name="widget_preview_event_1_title">Weekly planning</string>
-    <string name="widget_preview_event_2_time">3:30 PM</string>
-    <string name="widget_preview_event_2_title">Dentist appointment</string>
-    <string name="widget_preview_task_1">Prepare Sunday lesson outline</string>
-    <string name="widget_preview_task_2">Send budget notes to Anna</string>
+    <string name="widget_preview_all_day">All day · Release 2.4 code freeze</string>
+    <string name="widget_preview_event_1_time">9:30 AM</string>
+    <string name="widget_preview_event_1_title">Stakeholder interview</string>
+    <string name="widget_preview_event_2_time">11:00 AM</string>
+    <string name="widget_preview_event_2_title">User observation</string>
+    <string name="widget_preview_event_3_time">2:00 PM</string>
+    <string name="widget_preview_event_3_title">Sprint review</string>
+    <string name="widget_preview_task_1">Synthesize interview findings</string>
+    <string name="widget_preview_task_2">Update roadmap for Q1 review</string>
 </resources>

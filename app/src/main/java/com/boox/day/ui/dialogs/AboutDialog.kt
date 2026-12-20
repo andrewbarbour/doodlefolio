@@ -28,7 +28,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -314,8 +313,7 @@ fun AboutDialog(
 internal fun AboutHeader(
     versionLabel: String,
     onDismiss: () -> Unit,
-    appName: String = stringResource(R.string.app_name),  // AboutHeaderRenderTest has no app resources
-    onSupport: () -> Unit = { SupportPopup.open() }
+    appName: String = stringResource(R.string.app_name)  // AboutHeaderRenderTest has no app resources
 ) {
     val context = LocalContext.current
     val nameAndVersion: @Composable (Modifier) -> Unit = { modifier ->
@@ -352,7 +350,6 @@ internal fun AboutHeader(
         }
     }
     val buttons: @Composable () -> Unit = {
-        SupportButton(onClick = onSupport)
         CheckForUpdatesButton(
             checking = AppUpdateGate.state is AppUpdateGate.State.Checking,
             onClick = { AppUpdateGate.checkNow(context) }
@@ -397,8 +394,8 @@ internal fun AboutHeader(
     }
 }
 
-/** Narrower than this, the About header stacks: the Go 6 (515 dp window; its name broke as "BooxD / ay") and the Palma 3 (about 407). */
-internal val ABOUT_HEADER_ONE_ROW_MIN_WIDTH = 560.dp
+/** Narrower than this, the About header stacks: the Palma 3 (about 407 dp). */
+internal val ABOUT_HEADER_ONE_ROW_MIN_WIDTH = 480.dp
 
 @Composable
 private fun AboutHeroCard(
@@ -603,40 +600,6 @@ internal fun CheckForUpdatesButton(checking: Boolean, onClick: () -> Unit) {
             fontSize = EInkTheme.Button.fontSize,
             fontWeight = FontWeight.Bold,
             color = contentColor,
-            maxLines = 1,
-            softWrap = false
-        )
-    }
-}
-
-/**
- * About → Support (Oct 2026), beside Check for Updates: an outlined button with a coffee cup that opens
- * the Support the Developers popup ([SupportPopup]). Outlined so Check for Updates stays the main button.
- */
-@Composable
-internal fun SupportButton(onClick: () -> Unit) {
-    val shape = RoundedCornerShape(EInkTheme.ModernDialog.PrimaryButton.cornerRadius)
-    Row(
-        modifier = Modifier
-            .height(EInkTheme.Button.height)
-            .background(EInkTheme.ModernDialog.background, shape)
-            .border(EInkTheme.ModernDialog.borderWidth, EInkTheme.Colors.borderStrong, shape)
-            .noRippleClickable { onClick() }
-            .padding(horizontal = EInkTheme.Button.horizontalPadding),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(EInkTheme.Global.spacing)
-    ) {
-        Icon(
-            imageVector = Icons.Default.LocalCafe,
-            contentDescription = null,
-            tint = EInkTheme.Colors.primary,
-            modifier = Modifier.size(EInkTheme.Global.iconSizeSmall)
-        )
-        Text(
-            text = "Support",
-            fontSize = EInkTheme.Button.fontSize,
-            fontWeight = FontWeight.Bold,
-            color = EInkTheme.Colors.primary,
             maxLines = 1,
             softWrap = false
         )

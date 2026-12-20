@@ -33,7 +33,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * The About header with the Support and Check for Updates buttons (Oct 2026), drawn at the Go 10.3's and the Go 6's
+ * The About header with the Check for Updates button (Oct 2026), drawn at the Go 10.3's and the Go 6's
  * dialog width and density, saved to app/build/about-header-previews/ for review on the PC.
  * Robolectric native graphics: real text and shapes, as on the tablet. Checks the button is a full
  * touch target and the header stays on its two lines on the Go 6.
@@ -48,7 +48,7 @@ class AboutHeaderRenderTest {
 
     private val devices = listOf(
         Device("go10.3", 570, 385 / 160f),  // 773 dp × 0.82, capped at 570 dp
-        Device("go6", 515, 300 / 160f, maxHeaderDp = 150f), // 572 dp × 0.9; two rows since 8 Dec 2026 ("BooxD / ay" on the tablet)
+        Device("go6", 515, 300 / 160f, maxHeaderDp = 150f), // 572 dp × 0.9; room for one row since Support left the header
         // Palma 3 (8 Dec 2026): 439.5 dp − 32. Two rows (name, then the buttons); before, the name
         // went one letter per line and the header was about 440 dp tall.
         Device("palma3", 407, 300 / 160f, maxHeaderDp = 150f)
@@ -69,10 +69,7 @@ class AboutHeaderRenderTest {
                                 .background(Color.White)
                                 .onGloballyPositioned { bounds["header"] = it.boundsInRoot() }
                         ) {
-                            AboutHeader(versionLabel = "Version 1.0.48", onDismiss = {}, appName = "BooxDay", onSupport = {})
-                        }
-                        Box(Modifier.padding(16.dp).onGloballyPositioned { bounds["support"] = it.boundsInRoot() }) {
-                            SupportButton(onClick = {})
+                            AboutHeader(versionLabel = "Version 1.0.48", onDismiss = {}, appName = "BooxDay")
                         }
                         for (checking in listOf(false, true)) {
                             Box(Modifier.padding(16.dp).onGloballyPositioned { bounds["button-$checking"] = it.boundsInRoot() }) {
@@ -99,7 +96,6 @@ class AboutHeaderRenderTest {
                 val height = bounds.getValue("button-$checking").height
                 assertEquals("${device.name} button height (checking=$checking)", 44 * device.density, height, 1.5f)
             }
-            assertEquals("${device.name} support button height", 44 * device.density, bounds.getValue("support").height, 1.5f)
             // Two lines (name, version) beside the buttons: about 81 dp; a wrapped name would add ~27 dp
             val headerDp = bounds.getValue("header").height / device.density
             assertTrue("${device.name} header is $headerDp dp tall", headerDp < device.maxHeaderDp)

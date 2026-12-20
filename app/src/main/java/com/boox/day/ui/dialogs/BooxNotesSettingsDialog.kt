@@ -228,7 +228,7 @@ fun BooxNotesSettingsDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "BOOX Notes & Search",
+                            text = "DoodleFolio Notes & Search",
                             fontSize = EInkTheme.BooxNotes.titleFontSize,
                             fontWeight = FontWeight.Bold,
                             color = EInkTheme.Colors.primary,

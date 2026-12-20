@@ -162,7 +162,7 @@ internal fun SettingsMenuContent(
 ) {
     Column(
         modifier
-            .width(EInkTheme.PopupMenu.settingsWidth)
+            .width(EInkTheme.PopupMenu.mainSettingsWidth)
             .background(EInkTheme.PopupMenu.background)
             .border(EInkTheme.PopupMenu.borderWidth, EInkTheme.PopupMenu.borderColor, RoundedCornerShape(EInkTheme.ModernDialog.cornerRadius))
             .padding(EInkTheme.PopupMenu.padding)
@@ -259,7 +259,7 @@ internal fun SettingsMenuContent(
 
         MenuDivider()
 
-        // DATA SECTION (P4-A: merged BOOX Notes & Search row; Multi-Device Sync gated by BuildConfig)
+        // DATA SECTION (P4-A: merged DoodleFolio Notes & Search row; Multi-Device Sync gated by BuildConfig)
         SectionHeader("Data")
         if (BuildConfig.MULTI_DEVICE_SYNC_ENABLED) {
             SettingsMenuItemWithIcon(
@@ -274,7 +274,7 @@ internal fun SettingsMenuContent(
         }
         SettingsMenuItemWithIcon("Data & Backup", Icons.Default.CloudSync) { onDataBackup() }
         SettingsMenuItemWithIcon(
-            label = "BOOX Notes & Search",
+            label = "DoodleFolio Notes & Search",
             icon = painterResource(R.drawable.boox_b_letter),
             reason = attention.reasonFor(SettingsPlace.BOOX_NOTES),
             onClick = {

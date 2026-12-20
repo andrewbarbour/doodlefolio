@@ -40,7 +40,7 @@ import com.boox.day.ui.theme.EInkTheme
 
 /**
  * "Support the Developers" (Oct 2026): a short thank-you pitch with the Buy Me a Coffee link and its QR code.
- * Opened from the Settings menu, About's header and Help's Support the Developers topic; shown by
+ * Opened from the Settings menu and Help's Support the Developers topic; shown by
  * [SupportPopupHost] in MainScreen, so it stays up after the Settings menu closes and opens above
  * About or Help.
  */

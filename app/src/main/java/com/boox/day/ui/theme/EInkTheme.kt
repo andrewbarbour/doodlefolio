@@ -697,7 +697,8 @@ object EInkTheme {
         val borderColor = Colors.primary
         val borderWidth: Dp get() = if (LayoutProfiles.isPalmaScreen) 1.5.dp else Global.borderWidth
         val width = 230.dp                   // Toolbar/compact dropdown menu width
-        val settingsWidth: Dp get() = minOf(260.dp, SCREEN_POPUP_MAX_WIDTH)  // Main Settings menu (fits all labels on one line)
+        val settingsWidth: Dp get() = minOf(260.dp, SCREEN_POPUP_MAX_WIDTH)  // AI menu
+        val mainSettingsWidth: Dp get() = minOf(300.dp, SCREEN_POPUP_MAX_WIDTH)  // Main Settings menu (fits "DoodleFolio Notes & Search" on one line)
         val maxHeight = 400.dp
         val padding = Global.paddingSmall
         val itemSpacing = 0.dp               // Menu items are usually contiguous

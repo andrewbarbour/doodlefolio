@@ -1385,9 +1385,7 @@ fun MainScreen(
         val hasPerm = hasFilePermission(context)
         val isAlreadyScanning = GlobalAppSettings.isBooxNotesScanning
         // No BOOX Notes storage on this tablet (Dec 2026, TCL): nothing to scan, and no error to show at start
-        val hasBooxNotes = withContext(Dispatchers.IO) {
-            runCatching { java.io.File(com.boox.day.booxnotes.BooxNative.KSYNC_BASE_PATH).isDirectory }.getOrDefault(false)
-        }
+        val hasBooxNotes = hasBooxNotesStorage()
         Log.d("BooxScanDebug", "Startup Boox scan check: hasPerm=$hasPerm, isAlreadyScanning=$isAlreadyScanning")
         if (hasPerm && hasBooxNotes && !isAlreadyScanning) {
             Log.d("BooxScanDebug", "Setting isBooxNotesScanning=true")
@@ -1506,6 +1504,8 @@ fun MainScreen(
             }
             if (event == Lifecycle.Event.ON_RESUME && hasFilePermission(context) && !GlobalAppSettings.isBooxNotesScanning) {
                 scope.launch {
+                    // Not a BOOX tablet: nothing to scan here either, and no error on every return to the app
+                    if (!hasBooxNotesStorage()) return@launch
                     // Check if this is a first-time permission grant (need full scan)
                     val needsFullScan = !GlobalAppSettings.isBooxNotesReady
 
@@ -7995,4 +7995,9 @@ private fun CalendarMarks(
             Log.w(TAG, "Calendar cache warmup failed: ${e.message}")
         }
     }
+}
+
+/** Whether this tablet has BOOX Notes' own folder. Without it every automatic scan fails with "Document path does not exist". */
+private suspend fun hasBooxNotesStorage(): Boolean = withContext(Dispatchers.IO) {
+    runCatching { java.io.File(com.boox.day.booxnotes.BooxNative.KSYNC_BASE_PATH, "document").isDirectory }.getOrDefault(false)
 }

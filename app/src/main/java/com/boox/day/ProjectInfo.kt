@@ -22,6 +22,9 @@ object ProjectInfo {
     /** Buy Me a Coffee page (About, What's new, Settings menu, Help); the About QR code (drawable/support_qr) holds it too */
     const val SUPPORT_URL = "https://buymeacoffee.com/booxday"
 
+    /** DoodleFolio's own Buy Me a Coffee page (About, under the BooxDay QR code) */
+    const val DOODLEFOLIO_SUPPORT_URL = "https://buymeacoffee.com/productcoach"
+
     /** Return page for Connect OpenRouter (gh-pages branch); OpenRouter only returns to https pages */
     const val CONNECT_PAGE_URL = "https://andrewbarbour.github.io/doodlefolio/openrouter/"
 }

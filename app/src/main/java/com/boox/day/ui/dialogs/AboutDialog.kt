@@ -155,12 +155,16 @@ fun AboutDialog(
                                         modifier = Modifier.size(120.dp)
                                     )
                                 }
+                                // DoodleFolio's own coffee (Dec 2026): the QR code stays BooxDay's, the link is ours
+                                Box(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                                    SectionBodyText(stringResource(R.string.about_support_port_content))
+                                }
                                 ExternalLinkAction(
                                     label = stringResource(R.string.about_support_link),
-                                    supportingText = ProjectInfo.SUPPORT_URL.removePrefix("https://"),
+                                    supportingText = ProjectInfo.DOODLEFOLIO_SUPPORT_URL.removePrefix("https://"),
                                     emphasized = true,
                                     showTopDivider = true,
-                                    onClick = { openUrl(context, ProjectInfo.SUPPORT_URL) }
+                                    onClick = { openUrl(context, ProjectInfo.DOODLEFOLIO_SUPPORT_URL) }
                                 )
                             }
                         }

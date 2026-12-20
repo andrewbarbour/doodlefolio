@@ -16,7 +16,8 @@
     <string name="about_support_title">Support the Developers</string>
     <string name="about_support_content">DoodleFolio is still new, and it is based on BooxDay. Most of what you use here, from the calendar to the handwriting and the tasks, started there.\n\nBooxDay was built by a solo developer who put a great deal of time and care into it, then shared it with everyone for free. DoodleFolio would not exist without that work.\n\nPlease support him if you are able. Your coffee goes directly to the developer of BooxDay. It is never required, and DoodleFolio stays free for everyone.</string>
     <string name="about_support_link">Buy Me a Coffee</string>
-    <string name="about_support_qr">Scan the code to pay on your phone, or tap below.</string>
+    <string name="about_support_qr">Scan the code to support BooxDay\'s developer from your phone.</string>
+    <string name="about_support_port_content">Already supported the BooxDay developer, and glad to have this port for everyday Android tablets? Then you could buy me a coffee too. It is never expected, and DoodleFolio stays free.</string>
 
     <!-- About - Features -->
     <string name="about_features_title">Features</string>

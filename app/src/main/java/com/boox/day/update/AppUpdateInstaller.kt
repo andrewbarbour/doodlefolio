@@ -24,10 +24,10 @@ object AppUpdateInstaller {
     private const val TAG = "AppUpdateInstaller"
     const val ACTION_INSTALL_STATUS = "com.boox.day.update.INSTALL_STATUS"
 
-    /** True when the user allowed BooxDay to install apps. */
+    /** True when the user allowed DoodleFolio to install apps. */
     fun canInstall(context: Context): Boolean = context.packageManager.canRequestPackageInstalls()
 
-    /** Opens the "Install unknown apps" switch for BooxDay. */
+    /** Opens the "Install unknown apps" switch for DoodleFolio. */
     fun openInstallPermission(context: Context) {
         val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

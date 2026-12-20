@@ -6,11 +6,11 @@ object ProjectInfo {
     const val RELEASES_URL = "$REPO_URL/releases"
 
     /**
-     * In-app updates are off (Dec 2026): the only releases to check are BooxDay's, which are another app
-     * signed with another key. Turn this on once DoodleFolio publishes releases, after pointing
-     * update/AppUpdateChecker at them.
+     * In-app updates (Dec 2026): About's Check for Updates and a daily check look at DoodleFolio's own
+     * GitHub releases (update/AppUpdateChecker). A release needs the tag `v<versionName>`, the APK as
+     * `DoodleFolio-<versionName>.apk`, the same signing key and a higher versionCode.
      */
-    const val UPDATES_ENABLED = false
+    const val UPDATES_ENABLED = true
 
     const val ISSUES_URL = "$REPO_URL/issues"
     const val LICENSE_URL = "$REPO_URL/blob/main/LICENSE"

@@ -13,15 +13,16 @@ import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
 /**
- * Finds a newer BooxDay release on GitHub (Oct 2026): `GET releases/latest` on the public API (no
- * login, 60 requests an hour per network). GitHub's "latest" is the newest published release that is
- * not a draft or prerelease. The release must carry the APK as `booxday-<version>.apk`, which GitHub
- * gives a SHA-256 digest; the download is checked against it (see CLAUDE.md "Releases").
+ * Finds a newer DoodleFolio release on GitHub (Oct 2026; DoodleFolio's own releases since Dec 2026):
+ * `GET releases/latest` on the public API (no login, 60 requests an hour per network). GitHub's
+ * "latest" is the newest published release that is not a draft or prerelease. The release must carry
+ * the APK as `DoodleFolio-<version>.apk` (tag `v1.1.8-31` -> `DoodleFolio-1.1.8-31.apk`), which GitHub
+ * gives a SHA-256 digest; the download is checked against it.
  */
 object AppUpdateChecker {
     private const val TAG = "AppUpdateChecker"
-    private const val LATEST_URL = "https://api.github.com/repos/fortolano/booxday/releases/latest"
-    private const val TAG_URL_PREFIX = "https://api.github.com/repos/fortolano/booxday/releases/tags/v"
+    private const val LATEST_URL = "https://api.github.com/repos/andrewbarbour/doodlefolio/releases/latest"
+    private const val TAG_URL_PREFIX = "https://api.github.com/repos/andrewbarbour/doodlefolio/releases/tags/v"
     private const val MAX_NOTES = 6
 
     /** A release newer than the installed app. [sha256] is lower-case hex. */
@@ -59,7 +60,8 @@ object AppUpdateChecker {
     )
 
     private val json = Json { ignoreUnknownKeys = true }
-    private val versionPrefix = Regex("""^[vV]?(\d+(?:\.\d+)*)""")
+    /** "1.1.8-31": DoodleFolio's build number counts as a fourth part; "-next-…" stops at the letter */
+    private val versionPrefix = Regex("""^[vV]?(\d+(?:[.-]\d+)*)""")
     private val sha256Hex = Regex("^[0-9a-f]{64}$")
 
     private val client by lazy {
@@ -105,13 +107,13 @@ object AppUpdateChecker {
     private fun gitHubRequest(url: String): Request = Request.Builder()
         .url(url)
         .header("Accept", "application/vnd.github+json")
-        .header("User-Agent", "BooxDay/${BuildConfig.VERSION_NAME}")
+        .header("User-Agent", "DoodleFolio/${BuildConfig.VERSION_NAME}")
         .get()
         .build()
 
     /**
      * The update a `releases/latest` answer offers, or null when it is a draft or prerelease, or has
-     * no `booxday-*.apk` asset with a SHA-256 digest (nothing to verify a download against).
+     * no `DoodleFolio-*.apk` asset with a SHA-256 digest (nothing to verify a download against).
      */
     fun parseRelease(body: String): UpdateInfo? {
         val release = try {
@@ -121,8 +123,10 @@ object AppUpdateChecker {
             return null
         }
         if (release.draft || release.prerelease) return null
-        val version = parseVersion(release.tagName)?.joinToString(".") ?: return null
-        val expectedAssetName = "booxday-$version.apk"
+        // Kept as tagged ("1.1.8-31"): it names the APK, and What's new asks for tags/v<versionName>
+        val version = release.tagName.trim().removePrefix("v").removePrefix("V")
+        if (parseVersion(version) == null) return null
+        val expectedAssetName = "DoodleFolio-$version.apk"
         val asset = release.assets.firstOrNull { it.name == expectedAssetName } ?: return null
         val sha256 = asset.digest?.removePrefix("sha256:")?.lowercase()?.takeIf { sha256Hex.matches(it) } ?: return null
         if (asset.size <= 0 || !asset.downloadUrl.startsWith("https://")) return null
@@ -138,7 +142,7 @@ object AppUpdateChecker {
     /** "v1.0.35", "1.0.35" or "1.0.34-next-20.10.2026-14:00" -> [1, 0, 35] / [1, 0, 34]; null if no number. */
     fun parseVersion(text: String): List<Int>? {
         val numbers = versionPrefix.find(text.trim())?.groupValues?.get(1) ?: return null
-        return numbers.split('.').map { it.toIntOrNull() ?: return null }
+        return numbers.split('.', '-').map { it.toIntOrNull() ?: return null }
     }
 
     /** True when [candidate] is a higher version than [current] (missing parts count as 0). */

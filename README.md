@@ -68,7 +68,7 @@ DoodleFolio is not on Google Play, so you install it from an APK file.
 Good to know:
 
 - **If you have BooxDay installed:** both apps use the same package name (`com.boox.day`), so they can't be installed side by side. Back up your data, then uninstall BooxDay first.
-- **Updates:** the app doesn't check for updates yet. Download the newer version here and install it over the old one; your data is kept. Back up first anyway.
+- **Updates:** from version 1.1.8-31, About > Check for Updates finds new releases here, and the app also checks once a day. It downloads the update, checks it is signed like the installed app, and asks Android to install it. Your data is kept. Earlier versions: download the newer version here and install it over the old one.
 - **Download only from this page.** DoodleFolio is still new, so please report problems on the [Issues](../../issues) page.
 
 ## Build from source

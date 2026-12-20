@@ -21,13 +21,13 @@ class AppUpdateCheckerTest {
         "- Fixed the calendar quick-view buttons and improved opening linked BOOX Notes.\\n" +
         "- Updated native libraries for 16 KB memory-page alignment and added Android 15/16 regression coverage.\\n\\n" +
         "Verified on Go6_2: smooth writing after creating a page.\\n\\n" +
-        "Install: download `booxday-1.0.33.apk` on the tablet, open it and allow installs from your browser or file manager if asked."
+        "Install: download `DoodleFolio-1.0.33.apk` on the tablet, open it and allow installs from your browser or file manager if asked."
 
     private fun release(
         tag: String = "v1.0.33",
         draft: Boolean = false,
         prerelease: Boolean = false,
-        assetName: String = "booxday-1.0.33.apk",
+        assetName: String = "DoodleFolio-1.0.33.apk",
         digest: String? = "sha256:135753e2adc7ea175299b0820e958bab5d1272e07b24bd721cc6c66f701c8b20",
         size: Long = 84306565
     ): String = """
@@ -65,7 +65,7 @@ class AppUpdateCheckerTest {
         assertEquals("1.0.33", info.version)
         assertEquals(84306565L, info.sizeBytes)
         assertEquals("135753e2adc7ea175299b0820e958bab5d1272e07b24bd721cc6c66f701c8b20", info.sha256)
-        assertEquals("https://github.com/fortolano/booxday/releases/download/v1.0.33/booxday-1.0.33.apk", info.apkUrl)
+        assertEquals("https://github.com/fortolano/booxday/releases/download/v1.0.33/DoodleFolio-1.0.33.apk", info.apkUrl)
         assertEquals(6, info.notes.size)
         assertEquals("Updated to BOOX Pen SDK 1.5.8 with improved pen input handling and pressure support.", info.notes.first())
         assertTrue(info.notes.none { it.contains("Install") || it.contains("Verified") })
@@ -78,7 +78,7 @@ class AppUpdateCheckerTest {
         assertNull(AppUpdateChecker.parseRelease(release(digest = null)))
         assertNull(AppUpdateChecker.parseRelease(release(digest = "md5:abc")))
         assertNull(AppUpdateChecker.parseRelease(release(assetName = "notes.zip")))
-        assertNull(AppUpdateChecker.parseRelease(release(tag = "v1.0.33", assetName = "booxday-1.0.32.apk")))
+        assertNull(AppUpdateChecker.parseRelease(release(tag = "v1.0.33", assetName = "DoodleFolio-1.0.32.apk")))
         assertNull(AppUpdateChecker.parseRelease(release(size = 0)))
         assertNull(AppUpdateChecker.parseRelease(release(tag = "latest")))
         assertNull(AppUpdateChecker.parseRelease("not json"))

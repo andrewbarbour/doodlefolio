@@ -35,6 +35,7 @@
     <string name="about_link_releases">Download the App</string>
     <string name="about_link_issues">Report a Bug</string>
     <string name="about_link_license">License (GPL-3.0)</string>
+    <string name="about_link_booxday">BooxDay, the App It Is Based On</string>
     <string name="about_link_notable">Notable, the Original Project</string>
 
     <!-- About - Privacy -->

@@ -198,6 +198,11 @@ fun AboutDialog(
                                     onClick = { openUrl(context, ProjectInfo.LICENSE_URL) }
                                 )
                                 ExternalLinkAction(
+                                    label = stringResource(R.string.about_link_booxday),
+                                    showTopDivider = true,
+                                    onClick = { openUrl(context, ProjectInfo.BOOXDAY_URL) }
+                                )
+                                ExternalLinkAction(
                                     label = stringResource(R.string.about_link_notable),
                                     showTopDivider = true,
                                     onClick = { openUrl(context, ProjectInfo.NOTABLE_URL) }

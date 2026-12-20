@@ -13,7 +13,7 @@ class TipsRepositoryTest {
     /** Items of the Settings menu (ui/calendar/SettingsMenu.kt); a tip naming another one is stale. */
     private val settingsMenu = setOf(
         "Preferences", "Calendar & Sync", "Calendar Accounts", "Task Sync", "AI Settings", "Voice-to-Text",
-        "Data & Backup", "DoodleFolio Notes & Search", "Help", "Support the Developers", "About"
+        "Data & Backup", "Boox Notes & Search", "Handwriting Search", "Help", "Support the Developers", "About"
     )
 
     @Test

@@ -370,7 +370,7 @@ object TipsRepository {
         ),
         Tip(
             id = "boox_notes_indexing",
-            message = "Settings → DoodleFolio Notes & Search → Handwriting Search makes your handwritten memos and notebooks searchable.",
+            message = "${com.boox.day.booxnotes.BooxNotesAccess.handwritingSearchPath} makes your handwritten memos and tasks searchable.",
             contexts = setOf(TipContext.MEMOS, TipContext.EVENTS)
         ),
         Tip(

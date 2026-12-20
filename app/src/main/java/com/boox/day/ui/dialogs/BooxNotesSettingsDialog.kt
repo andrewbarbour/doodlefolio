@@ -228,7 +228,7 @@ fun BooxNotesSettingsDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "DoodleFolio Notes & Search",
+                            text = com.boox.day.booxnotes.BooxNotesAccess.settingsName,
                             fontSize = EInkTheme.BooxNotes.titleFontSize,
                             fontWeight = FontWeight.Bold,
                             color = EInkTheme.Colors.primary,
@@ -254,6 +254,8 @@ fun BooxNotesSettingsDialog(
                     }
                     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingSmall))
                     // Unified 2-tab switcher so Setup & Handwriting Search are 1 tap apart (P4-A)
+                    // Off BOOX there are no Boox Notes: no tabs, only Handwriting Search (Dec 2026)
+                    if (com.boox.day.booxnotes.BooxNotesAccess.onThisTablet) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -305,8 +307,9 @@ fun BooxNotesSettingsDialog(
                         }
                     }
                     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
+                    }
 
-                    if (settingsPage == BooxNotesPlaces.SettingsPage.SETUP) {
+                    if (settingsPage == BooxNotesPlaces.SettingsPage.SETUP && com.boox.day.booxnotes.BooxNotesAccess.onThisTablet) {
                         BooxNotesSetupSteps(
                             hasPermission = hasPermission,
                             resumeCount = resumeCount,
@@ -607,7 +610,8 @@ internal fun OcrSettingsSection(
     }
 
     Text(
-        text = "DoodleFolio reads your handwritten pages with AI, so you can search them and notes can be matched to events by what they say.",
+        text = if (com.boox.day.booxnotes.BooxNotesAccess.onThisTablet) "DoodleFolio reads your handwritten pages with AI, so you can search them and notes can be matched to events by what they say."
+            else "DoodleFolio reads your handwritten memos and tasks with AI, so you can search them.",
         fontSize = EInkTheme.Preferences.explanationFontSize,
         color = EInkTheme.Colors.darkGray
     )
@@ -657,10 +661,11 @@ internal fun OcrSettingsSection(
     // FIX 4: Visual indicator for incomplete setup
     // Show warning when indexing is disabled (safety net for edge cases)
     if (!ocrSettings.enabled) {
-        val warningText = if (hasBooxAccess) {
-            "Turn this on to search your memos, tasks and Boox Notes."
-        } else {
-            "Turn this on to search your memos and tasks. Boox Notes pages are included once file access is allowed."
+        val warningText = when {
+            // Off BOOX there are no Boox Notes, with or without file access (Dec 2026)
+            !com.boox.day.booxnotes.BooxNotesAccess.onThisTablet -> "Turn this on to search your memos and tasks."
+            hasBooxAccess -> "Turn this on to search your memos, tasks and Boox Notes."
+            else -> "Turn this on to search your memos and tasks. Boox Notes pages are included once file access is allowed."
         }
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -696,7 +701,8 @@ internal fun OcrSettingsSection(
         description = if (isStandaloneWithoutOcrKey) {
             "Reads pages with AI on your OpenRouter key, while AI Features is on: add a key in AI Settings"
         } else {
-            "Reads notes, memos and tasks while the tablet is idle"
+            if (com.boox.day.booxnotes.BooxNotesAccess.onThisTablet) "Reads notes, memos and tasks while the tablet is idle"
+            else "Reads memos and tasks while the tablet is idle"
         }
     ) {
         Row(
@@ -762,8 +768,8 @@ internal fun OcrSettingsSection(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                // Monthly Notes pages
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // Monthly Notes pages (BOOX only: elsewhere there are no Boox Notes to count)
+                if (com.boox.day.booxnotes.BooxNotesAccess.onThisTablet) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
                         imageVector = Icons.Default.Description,
                         contentDescription = "Notes",

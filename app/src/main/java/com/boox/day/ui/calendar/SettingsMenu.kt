@@ -274,11 +274,15 @@ internal fun SettingsMenuContent(
         }
         SettingsMenuItemWithIcon("Data & Backup", Icons.Default.CloudSync) { onDataBackup() }
         SettingsMenuItemWithIcon(
-            label = "DoodleFolio Notes & Search",
-            icon = painterResource(R.drawable.boox_b_letter),
+            // BOOX: Boox Notes and Handwriting Search; elsewhere only Handwriting Search (Dec 2026)
+            label = com.boox.day.booxnotes.BooxNotesAccess.settingsName,
+            icon = if (com.boox.day.booxnotes.BooxNotesAccess.onThisTablet) painterResource(R.drawable.boox_b_letter)
+                else rememberVectorPainter(Icons.Default.Search),
             reason = attention.reasonFor(SettingsPlace.BOOX_NOTES),
             onClick = {
-                com.boox.day.ui.dialogs.BooxNotesPlaces.settingsPage = com.boox.day.ui.dialogs.BooxNotesPlaces.SettingsPage.SETUP
+                com.boox.day.ui.dialogs.BooxNotesPlaces.settingsPage =
+                    if (com.boox.day.booxnotes.BooxNotesAccess.onThisTablet) com.boox.day.ui.dialogs.BooxNotesPlaces.SettingsPage.SETUP
+                    else com.boox.day.ui.dialogs.BooxNotesPlaces.SettingsPage.HANDWRITING
                 onBooxNotesSettings()
             }
         )

@@ -1617,8 +1617,11 @@ fun SharedToolbar(
                     }
 
                     // Notes Button (Boox Notes integration), last of the tools on both tabs
-                    ToolbarGap(REGULAR_TOOL_GAP)
-                    notesTool()
+                    // BOOX only (Dec 2026): elsewhere there are no Boox Notes to open
+                    if (com.boox.day.booxnotes.BooxNotesAccess.onThisTablet) {
+                        ToolbarGap(REGULAR_TOOL_GAP)
+                        notesTool()
+                    }
 
                     // CENTER SECTION: Reset Zoom (Memos only, when zoomed)
                     // Paste button REMOVED - now accessible via two-finger tap gesture + hamburger menu
@@ -2147,7 +2150,7 @@ fun SharedToolbar(
                         ToolbarGap(toolGap)
                         if (currentTab == EditorTab.Memos) selectionTool() else quickAddTool()
                     }
-                    if (compactFit.second) {
+                    if (compactFit.second && (currentTab != EditorTab.Memos || com.boox.day.booxnotes.BooxNotesAccess.onThisTablet)) {
                         ToolbarGap(toolGap)
                         if (currentTab == EditorTab.Memos) notesTool() else taskActionsTool()
                     }
@@ -2472,7 +2475,7 @@ private fun toolbarMenuTools(
         }
     }
     // Boox Notes is on the regular bar and Palma bar of both tabs; on Go 6 compact bar Memos may fit it
-    if (!isPalmaToolbar && isCompactToolbar && (!isMemosTab || !compactFit.second)) {
+    if (!isPalmaToolbar && isCompactToolbar && (!isMemosTab || !compactFit.second) && com.boox.day.booxnotes.BooxNotesAccess.onThisTablet) {
         add(ToolbarMenuTool(
             label = "Boox Notes",
             icon = { tint -> MenuIcon(R.drawable.boox_b_letter, tint, size = 18.dp) },

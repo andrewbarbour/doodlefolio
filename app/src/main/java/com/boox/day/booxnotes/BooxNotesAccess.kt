@@ -19,6 +19,21 @@ object BooxNotesAccess {
 
     val usesRuntimePermission: Boolean get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.R
 
+    /**
+     * BOOX tablet, so BOOX's Notes app may be here (Dec 2026). Elsewhere Boox Notes has nothing to read: the
+     * Settings row opens Handwriting Search only, and the toolbar has no B button. [overrideForTests] stands in.
+     */
+    val onThisTablet: Boolean get() = overrideForTests ?: detected
+    private val detected: Boolean by lazy { com.boox.day.notifications.NotificationPermissionHelper.isBooxDevice() }
+    @Volatile internal var overrideForTests: Boolean? = null
+
+    /** The Settings row and its window: both pages on BOOX, Handwriting Search alone elsewhere */
+    val settingsName: String get() = if (onThisTablet) "Boox Notes & Search" else "Handwriting Search"
+
+    /** Where Read my handwriting is, for Help, tips and AI Settings */
+    val handwritingSearchPath: String
+        get() = if (onThisTablet) "Settings → Boox Notes & Search → Handwriting Search" else "Settings → Handwriting Search"
+
     fun has(context: Context): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             Environment.isExternalStorageManager()

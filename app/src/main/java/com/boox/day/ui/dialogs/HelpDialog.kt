@@ -383,7 +383,7 @@ private fun QuickStartContent() {
     SectionHeader("Quick Start")
 
     SectionSubtitle("Welcome to DoodleFolio.")
-    BodyText("A daily planner for your Boox tablet: the calendar and the chosen day's events on top, and below them two tabs for that day.")
+    BodyText("A daily planner for your tablet: the calendar and the chosen day's events on top, and below them two tabs for that day.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
@@ -730,7 +730,7 @@ private fun CalendarSyncContent() {
     // What Multi-Device Sync carries (9 Dec 2026): a reader asked whether it includes BOOX Notes,
     // Google or Outlook events and tasks from other apps. Checked against devicesync/ that day.
     SectionSubheader("Multi-Device Sync: What Goes Where")
-    BulletItem("Copied to your other BOOX tablets", "memo pages (ink, typed text, pictures, backgrounds), tasks (handwritten and typed, ticks, dates, order, also ones that came from Google Tasks, Microsoft To Do or CalDAV), events saved as This device only, and most settings.")
+    BulletItem("Copied to your other tablets", "memo pages (ink, typed text, pictures, backgrounds), tasks (handwritten and typed, ticks, dates, order, also ones that came from Google Tasks, Microsoft To Do or CalDAV), events saved as This device only, and most settings.")
     BulletItem("Each tablet gets itself", "Google, Outlook, iCloud and other online calendars: connect them on each tablet; a memo made for an event finds that event once the account is connected there. Task Sync with a task service is also turned on per tablet.")
     BulletItem("Stays on each tablet", "BOOX Notes, DoodleFolio's links to them, and files linked in a memo (the link travels, the file doesn't). Sign-ins and your OpenRouter key never leave the tablet.")
 
@@ -929,7 +929,7 @@ private fun VoiceInputContent() {
 private fun EInkOptimizationContent() {
     SectionHeader("E-Ink & Sleep Screen")
 
-    SectionSubtitle("Built for your Boox tablet.")
+    SectionSubtitle("Clear on paper-like screens.")
     BodyText("DoodleFolio uses no animations and shows meaning in black and white only, which stays sharp in every refresh mode.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
@@ -977,7 +977,7 @@ private fun TroubleshootingContent() {
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 
     SectionSubheader("If DoodleFolio Closes Unexpectedly")
-    BodyText("At the next start, \"BooxDay closed unexpectedly\" offers Copy Report and Report on GitHub. Email addresses in the report are shortened.")
+    BodyText("At the next start, \"DoodleFolio closed unexpectedly\" offers Copy Report and Report on GitHub. Email addresses in the report are shortened.")
 
     Spacer(modifier = Modifier.height(EInkTheme.Global.paddingMedium))
 

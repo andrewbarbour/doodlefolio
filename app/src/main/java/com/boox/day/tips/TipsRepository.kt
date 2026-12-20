@@ -406,7 +406,7 @@ object TipsRepository {
         ),
         Tip(
             id = "general_home_widget",
-            message = "Add My Day to your BOOX home screen: hold an empty spot, tap Widgets, then pick My Day under DoodleFolio.",
+            message = "Add My Day to your home screen: hold an empty spot, tap Widgets, then pick My Day under DoodleFolio.",
             contexts = setOf(TipContext.GENERAL)
         ),
         Tip(

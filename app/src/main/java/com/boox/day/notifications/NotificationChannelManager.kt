@@ -32,7 +32,7 @@ object NotificationChannelManager {
     // "BooxDay updated, tap to open" after an in-app update (Oct 2026, update/AppUpdatedReceiver)
     const val CHANNEL_ID_APP_UPDATES = "app_updates"
     private const val CHANNEL_NAME_APP_UPDATES = "App Updates"
-    private const val CHANNEL_DESC_APP_UPDATES = "Tells you when BooxDay has updated itself"
+    private const val CHANNEL_DESC_APP_UPDATES = "Tells you when DoodleFolio has updated itself"
 
     /**
      * Create all notification channels.

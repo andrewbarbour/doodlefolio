@@ -355,7 +355,7 @@ class DeviceSyncApplier(
 
                     // Returning false is for a known, already superseded edit. An unknown change
                     // must roll back the batch and leave its cursor available to a newer build.
-                    else -> throw SyncIntegrityException("Update BooxDay to read this change")
+                    else -> throw SyncIntegrityException("Update DoodleFolio to read this change")
                 }
                 if (didApply) {
                     appliedCount++

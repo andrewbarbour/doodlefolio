@@ -73,7 +73,7 @@
     <string name="monochrome_mode">Monochrome mode</string>
     <string name="paginate_pdf">Paginate PDF</string>
     <string name="preview_pdf_pagination">Preview PDF Pagination</string>
-    <string name="app_new_version">It seems a new version of BooxDay is available!</string>
+    <string name="app_new_version">It seems a new version of DoodleFolio is available!</string>
     <string name="app_see_release">See release in browser</string>
     <string name="app_latest_version">You are on the latest version.</string>
     <string name="app_check_updates">Check for newer version</string>
@@ -106,7 +106,7 @@
     <string name="details_notebook_linked_to">Linked to: %1$s</string>
     <!-- Welcome Screen - Header -->
     <string name="welcome_view_title">Welcome to DoodleFolio</string>
-    <string name="welcome_view_subtitle">Your calendar, memos and tasks in one place.\nMade for Boox tablets.</string>
+    <string name="welcome_view_subtitle">Your calendar, memos and tasks in one place.\nFor Android tablets with a pen.</string>
 
     <!-- Welcome Screen - AI Chief of Staff Highlight -->
     <string name="welcome_view_ai_highlight_title">Your Personal AI Chief of Staff</string>

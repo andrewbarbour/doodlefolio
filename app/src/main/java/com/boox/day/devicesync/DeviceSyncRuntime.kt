@@ -919,7 +919,7 @@ object DeviceSyncRuntime {
 
     /** Formats a plain-English summary of what changed in a completed sync run (zero raw op/stroke counts). */
     fun formatSyncSummary(result: SyncRunResult.Success, providerName: String): String {
-        if (result.updatesPending) return "Some updates are waiting. BooxDay will retry."
+        if (result.updatesPending) return "Some updates are waiting. DoodleFolio will retry."
         val didPull = result.pulledOps > 0 || result.appliedSnapshotEpoch != null
         val didPush = result.pushedOps > 0
         val peerSource = when (result.pulledFromPeerNames.size) {

@@ -42,7 +42,7 @@ fun CrashReportHost() {
 }
 
 /**
- * "BooxDay closed unexpectedly" (Oct 2026): shown once at the start after a crash. Buttons follow
+ * "DoodleFolio closed unexpectedly" (Oct 2026): shown once at the start after a crash. Buttons follow
  * docs/DIALOG_RULEBOOK.md: Close (escape, left), Copy Report, Report on GitHub (main, right).
  */
 @Composable

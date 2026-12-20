@@ -132,7 +132,7 @@ object LastAiProblem {
     /** [problem] as plain lines, to copy into a report. */
     fun text(problem: Problem): String = buildString {
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
-        appendLine("Last AI problem: ${problem.feature}, ${time.format(Date(problem.atMs))}, BooxDay ${problem.appVersion}")
+        appendLine("Last AI problem: ${problem.feature}, ${time.format(Date(problem.atMs))}, DoodleFolio ${problem.appVersion}")
         appendLine("It said: ${problem.message}")
         if (problem.tries.isEmpty()) {
             appendLine("Every AI request before it answered.")

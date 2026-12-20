@@ -195,14 +195,14 @@ internal fun WelcomeViewContent(
 
                 // Disclaimer
                 Text(
-                    text = "An independent app for Boox devices",
+                    text = "An independent app for Android tablets",
                     fontSize = EInkTheme.Typography.labelSmall,
                     color = EInkTheme.Colors.gray,
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Made for Boox lovers, by Boox lovers",
+                    text = "Based on BooxDay, the planner for BOOX tablets",
                     fontSize = EInkTheme.Typography.labelSmall,
                     color = EInkTheme.Colors.gray,
                     textAlign = TextAlign.Center

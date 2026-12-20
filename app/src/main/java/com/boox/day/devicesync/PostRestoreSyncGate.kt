@@ -105,7 +105,7 @@ object PostRestoreSyncGate {
             createdByDeviceId = identityStore.ensureIdentity().deviceId
         )
         if (!SyncBatchCodec.supportsManifest(manifest)) {
-            return CompactionResult.Aborted("Update BooxDay to read this sync folder")
+            return CompactionResult.Aborted("Update DoodleFolio to read this sync folder")
         }
         val descriptors = transport.listDeviceDescriptors().map {
             SyncBatchCodec.readCompatibleDescriptor(it)

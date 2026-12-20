@@ -108,12 +108,12 @@ abstract class FeedbackScreensRenderBase(private val device: String) {
     @Test
     fun myDayCards() {
         render("myday-home-not-added") {
-            SettingCard("My Day on your home screen", "Today's events and open tasks on your BOOX home screen. Tick a task right there.") {
+            SettingCard("My Day on your home screen", "Today's events and open tasks on your home screen. Tick a task right there.") {
                 MyDayHomeScreenContent(WidgetLook.TALL, placed = 0, canAsk = false, asked = false, onAdd = {})
             }
         }
         render("myday-home-added") {
-            SettingCard("My Day on your home screen", "Today's events and open tasks on your BOOX home screen. Tick a task right there.") {
+            SettingCard("My Day on your home screen", "Today's events and open tasks on your home screen. Tick a task right there.") {
                 MyDayHomeScreenContent(WidgetLook.COMPACT, placed = 1, canAsk = false, asked = false, onAdd = {})
             }
         }

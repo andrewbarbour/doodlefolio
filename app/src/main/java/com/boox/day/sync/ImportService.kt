@@ -583,7 +583,7 @@ class ImportService(
             if (!sawMetadata) throw BackupRejected("This file is not a DoodleFolio backup.")
             if (version > BackupData.CURRENT_VERSION) {
                 throw BackupRejected(
-                    "Backup version $version is newer than this app supports (${BackupData.CURRENT_VERSION}). Please update BooxDay."
+                    "Backup version $version is newer than this app supports (${BackupData.CURRENT_VERSION}). Please update DoodleFolio."
                 )
             }
             for ((parent, referenced) in references) {

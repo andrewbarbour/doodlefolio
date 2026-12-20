@@ -111,7 +111,7 @@ class CompactionManager(
         val baseManifest = currentRemoteManifest?.content ?: manifest
         if (baseManifest.syncSpaceId != manifest.syncSpaceId) return CompactionResult.Aborted("Sync space changed")
         if (!SyncBatchCodec.supportsManifest(baseManifest)) {
-            return CompactionResult.Aborted("Update BooxDay to read this sync folder")
+            return CompactionResult.Aborted("Update DoodleFolio to read this sync folder")
         }
         if (!bumpRestoreEpoch) {
             // A snapshot replaces the previous one for every tablet that joins later, so it may only be

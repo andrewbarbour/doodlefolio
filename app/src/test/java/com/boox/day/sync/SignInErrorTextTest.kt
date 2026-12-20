@@ -23,7 +23,7 @@ class SignInErrorTextTest {
             SignInErrorText.google(10, online)
         )
         assertEquals(
-            "Google sign-in failed. Turn on Google Play in the BOOX settings and make sure Google Play " +
+            "Google sign-in failed. Turn on Google Play in the tablet's settings and make sure Google Play " +
                 "services is up to date, then try again.",
             SignInErrorText.google(12500, online)
         )

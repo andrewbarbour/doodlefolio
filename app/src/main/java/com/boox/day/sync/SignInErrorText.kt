@@ -29,7 +29,7 @@ object SignInErrorText {
             "Google didn't accept DoodleFolio's sign-in (code 10). This is a setup problem in DoodleFolio, " +
                 "not your account. Please report it on GitHub."
         statusCode == SIGN_IN_FAILED ->
-            "Google sign-in failed. Turn on Google Play in the BOOX settings and make sure Google Play " +
+            "Google sign-in failed. Turn on Google Play in the tablet's settings and make sure Google Play " +
                 "services is up to date, then try again."
         statusCode == null -> "Google sign-in failed."
         else -> "Google sign-in failed (code $statusCode)."

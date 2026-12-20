@@ -129,7 +129,7 @@ fun rememberSettingsAttention(accountsToReconnect: Int): SettingsAttention {
     val deviceSyncStatus by com.boox.day.devicesync.DeviceSyncRuntime.statusChanges.collectAsState()
     // Read off the main thread (Dec 2026): Task Sync's part asks the database, and with a sync writing
     // that query waited and the whole screen with it (Note Mini C, 11 Dec 2026: over 5 s, then
-    // "BooxDay isn't responding"). Until a read ends, the list shown is the one before it.
+    // "DoodleFolio isn't responding"). Until a read ends, the list shown is the one before it.
     var attention by remember { mutableStateOf(lastAttention) }
     LaunchedEffect(settings, hasKey, failingPicks, accountsToReconnect, resumes, taskSyncStatus, deviceSyncStatus) {
         val read = withContext(Dispatchers.IO) { readSettingsAttention(context.applicationContext, settings, accountsToReconnect, hasKey, failingPicks) }

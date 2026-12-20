@@ -346,7 +346,7 @@ class DeviceSyncEngine(
                     ?: transport.readManifest()?.content
                     ?: error("Waiting for the sync folder information")
                 check(manifest.syncSpaceId == rootState.syncSpaceId) { "Sync folder changed during the check" }
-                check(SyncBatchCodec.supportsManifest(manifest)) { "Update BooxDay to read this sync folder" }
+                check(SyncBatchCodec.supportsManifest(manifest)) { "Update DoodleFolio to read this sync folder" }
                 adoptSpace(rootState.syncSpaceId)
                 identityStore.syncRootId = rootState.rootId
                 RootInitResult.Ready(rootState.syncSpaceId, manifest)
@@ -371,7 +371,7 @@ class DeviceSyncEngine(
                             ?: return RootInitResult.Abort(
                                 SyncRunResult.Failed("Cloud manifest unreadable after concurrent init")
                             )
-                        check(SyncBatchCodec.supportsManifest(existing)) { "Update BooxDay to read this sync folder" }
+                        check(SyncBatchCodec.supportsManifest(existing)) { "Update DoodleFolio to read this sync folder" }
                         adoptSpace(existing.syncSpaceId)
                         identityStore.syncRootId = rootState.rootId
                         RootInitResult.Ready(existing.syncSpaceId, existing)

@@ -1782,7 +1782,7 @@ fun MainScreen(
     com.boox.day.ui.dialogs.SupportPopupHost()
     // "Reminders and sync on BOOX", once (Nov 2026, owner decision 73)
     com.boox.day.ui.dialogs.BooxFreezeTipHost()
-    // "BooxDay closed unexpectedly" after a crash (Oct 2026, diagnostics/CrashReportGate)
+    // "DoodleFolio closed unexpectedly" after a crash (Oct 2026, diagnostics/CrashReportGate)
     com.boox.day.ui.dialogs.CrashReportHost()
     // Week view and later overlays (Nov 2026): new ones go in AppOverlays, not here
     com.boox.day.ui.AppOverlaysHost()

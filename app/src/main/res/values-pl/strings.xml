@@ -24,7 +24,7 @@
     <string name="paginate_pdf">Podziel strony przy eksporcie</string>
     <string name="preview_pdf_pagination">Podgląd podziału stron</string>
 
-    <string name="app_new_version">Wygląda na to, że nowa wersja BooxDay jest dostępna na GitHubie!</string>
+    <string name="app_new_version">Wygląda na to, że nowa wersja DoodleFolio jest dostępna na GitHubie!</string>
     <string name="app_see_release">Zobacz wersję w przeglądarce</string>
     <string name="app_latest_version">Aplikacja jest aktualna.</string>
     <string name="app_check_updates">Sprawdź dostępność aktualizacji</string>

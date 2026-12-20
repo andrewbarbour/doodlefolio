@@ -495,7 +495,7 @@ fun MultiDeviceSyncDialog(onDismiss: () -> Unit) {
                     val res = DeviceSyncRuntime.forceFullResync(context)
                     busyMessage = null
                     if (res is SyncRunResult.Success) {
-                        feedbackMessage = if (res.updatesPending) "Some updates are still waiting. BooxDay will retry."
+                        feedbackMessage = if (res.updatesPending) "Some updates are still waiting. DoodleFolio will retry."
                             else "Re-sync complete. Everything is up to date."
                         isErrorFeedback = false
                     } else {
@@ -1021,7 +1021,7 @@ private fun ConnectedStatusHeroCard(
             val headline = when {
                 status.pausedReason != SyncPausedReason.NONE -> "Sync is paused"
                 !status.lastError.isNullOrBlank() -> "Sync couldn't finish"
-                status.updatesPending -> "Some updates are waiting. BooxDay will retry."
+                status.updatesPending -> "Some updates are waiting. DoodleFolio will retry."
                 status.pendingOutboxCount > 0 -> "Edits waiting to send"
                 !status.lastSyncSummary.isNullOrBlank() -> status.lastSyncSummary
                 status.lastSyncAt > 0L -> "Everything is up to date"
@@ -1067,7 +1067,7 @@ private fun ConnectedStatusHeroCard(
             !isBusy
         ) {
             Text(
-                text = "Some updates may still be missing. BooxDay will retry automatically.",
+                text = "Some updates may still be missing. DoodleFolio will retry automatically.",
                 fontSize = EInkTheme.Typography.bodySmall,
                 color = EInkTheme.Colors.primary
             )
@@ -1206,7 +1206,7 @@ private fun ConnectedDevicesSection(
                 .padding(12.dp)
         ) {
             Text(
-                text = "No other tablets linked yet. Turn on Multi-Device Sync with the same cloud account on your second BOOX tablet.",
+                text = "No other tablets linked yet. Turn on Multi-Device Sync with the same cloud account on your second tablet.",
                 fontSize = EInkTheme.Typography.bodyMedium,
                 color = EInkTheme.Colors.darkGray
             )
@@ -1274,7 +1274,7 @@ private fun OptionsAndRecoverySection(
             color = EInkTheme.Colors.primary
         )
         Text(
-            text = "Your edits upload a few seconds after you stop writing, and BooxDay quietly checks for updates from your other tablets every 10–30 seconds.",
+            text = "Your edits upload a few seconds after you stop writing, and DoodleFolio quietly checks for updates from your other tablets every 10–30 seconds.",
             fontSize = EInkTheme.Typography.bodySmall,
             color = EInkTheme.Colors.darkGray
         )
@@ -1337,7 +1337,7 @@ private fun ChooseCloudSection(
     onSelectWebDav: () -> Unit
 ) {
     Text(
-        text = "Keep your handwritten memos, tasks, and local events synced across all your BOOX tablets.",
+        text = "Keep your handwritten memos, tasks, and local events synced across all your tablets.",
         fontSize = EInkTheme.Typography.bodyMedium,
         color = EInkTheme.Colors.primary
     )
@@ -1554,7 +1554,7 @@ private fun MergePreviewSection(
         label = "Name for this tablet",
         value = deviceName,
         onValueChange = onDeviceNameChange,
-        placeholder = "e.g., BOOX Go 10.3"
+        placeholder = "e.g., Kitchen tablet"
     )
 
     if (hasCloudData && hasLocalData) {

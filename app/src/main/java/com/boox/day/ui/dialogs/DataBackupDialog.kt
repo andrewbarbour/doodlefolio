@@ -1195,7 +1195,7 @@ private fun WipeAllDataConfirmationDialog(
                             "Google Drive and OneDrive backups and " +
                             "Android's own backup, files saved to Documents or Downloads (exports, backups, " +
                             "daily notes), and your OpenRouter key in your OpenRouter account " +
-                            "(delete it at openrouter.ai/settings/keys).\n\nBooxDay closes when it's done.",
+                            "(delete it at openrouter.ai/settings/keys).\n\nDoodleFolio closes when it's done.",
                     fontSize = EInkTheme.Typography.bodyMedium,
                     color = EInkTheme.Colors.darkGray,
                     textAlign = TextAlign.Start,

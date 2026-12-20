@@ -143,7 +143,7 @@ fun AiKeyGateHost(aiSettingsOpen: Boolean, onOpenAiSettings: () -> Unit) {
 }
 
 /**
- * "Turn on AI in BooxDay" (Oct 2026): what OpenRouter is, what it costs and what happens next, before
+ * "Turn on AI in DoodleFolio" (Oct 2026): what OpenRouter is, what it costs and what happens next, before
  * the browser opens. Shown when an AI feature starts without a key (or OpenRouter rejected it) and by
  * Connect OpenRouter in AI Settings. [onHaveKey] null: no "I already have a key" line (the key card
  * has its own).

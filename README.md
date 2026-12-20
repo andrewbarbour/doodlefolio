@@ -59,10 +59,17 @@ Every feature request is evaluated the same way: does it make the product better
 
 ## Install
 
-DoodleFolio is still new, and there is no public download yet. Until there is one on the [Releases](../../releases) page, build it from source as below.
+DoodleFolio is not on Google Play, so you install it from an APK file.
+
+1. On the tablet, open the [latest release](../../releases/latest) and tap the `DoodleFolio-….apk` file under **Assets**.
+2. Open the downloaded file. The first time, Android asks you to allow installs from your browser or Files app: turn on **Allow from this source**, then go back.
+3. Tap **Install**. If Google Play Protect says it doesn't know the app, that is its usual message for apps from outside Google Play.
+
+Good to know:
 
 - **If you have BooxDay installed:** both apps use the same package name (`com.boox.day`), so they can't be installed side by side. Back up your data, then uninstall BooxDay first.
-- **Updates:** the app doesn't check for updates yet. Install a newer version over the old one. Your data is kept when both are signed with the same key.
+- **Updates:** the app doesn't check for updates yet. Download the newer version here and install it over the old one; your data is kept. Back up first anyway.
+- **Download only from this page.** DoodleFolio is still new, so please report problems on the [Issues](../../issues) page.
 
 ## Build from source
 

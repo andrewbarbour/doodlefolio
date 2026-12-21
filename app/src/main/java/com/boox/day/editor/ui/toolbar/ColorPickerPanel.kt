@@ -56,7 +56,8 @@ import com.boox.day.ui.noRippleClickable
  * colour wheel, in four parts: the colour in use, the favourites, the palette (with a selector for
  * the built-in palettes) and (reserved for the next step) a custom colour. A pick changes the tool
  * in hand at once and the panel stays open, so the colour in use shows the change; changing palette
- * changes only the swatches. It closes with × or a tap outside, which is not drawn on the page.
+ * changes only the swatches; the palettes are listed in [palettes] order, the tool's likeliest first
+ * (stage 6). It closes with × or a tap outside, which is not drawn on the page.
  */
 @Composable
 fun ColorPickerPopup(
@@ -67,6 +68,7 @@ fun ColorPickerPopup(
     onPick: (Int) -> Unit,
     onPenWidth: () -> Unit,
     onDismiss: () -> Unit,
+    palettes: List<ColorPalette> = BuiltInPalettes.all,
 ) {
     val density = LocalDensity.current
     val position = with(density) { AnchoredPanelPosition(margin = 8.dp.roundToPx(), gap = 6.dp.roundToPx()) }
@@ -75,7 +77,7 @@ fun ColorPickerPopup(
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)
     ) {
-        ColorPickerPanel(currentColor, toolName, palette, onPaletteChange, onPick, onPenWidth, onDismiss)
+        ColorPickerPanel(currentColor, toolName, palette, onPaletteChange, onPick, onPenWidth, onDismiss, palettes = palettes)
     }
 }
 

@@ -1,8 +1,6 @@
 package com.boox.day.editor.tools
 
 import android.app.Application
-import androidx.test.core.app.ApplicationProvider
-import com.boox.day.data.datastore.ColorPreferencesStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -68,16 +66,6 @@ class ColorPaletteTest {
         for (palette in BuiltInPalettes.all) assertEquals(palette, BuiltInPalettes.byId(palette.id))
         assertEquals(BuiltInPalettes.EVERYDAY, BuiltInPalettes.byId("from_a_newer_version"))
         assertEquals(BuiltInPalettes.EVERYDAY, BuiltInPalettes.byId(null))
-    }
-
-    @Test
-    fun theLastPaletteChosenIsKept() {
-        val context = ApplicationProvider.getApplicationContext<Application>()
-        assertEquals(BuiltInPalettes.EVERYDAY, ColorPreferencesStore.palette(context))
-        ColorPreferencesStore.setPalette(context, BuiltInPalettes.PASTEL)
-        assertEquals(BuiltInPalettes.PASTEL, ColorPreferencesStore.palette(context))
-        ColorPreferencesStore.setPalette(context, BuiltInPalettes.COLOURED_PENCIL)
-        assertEquals(BuiltInPalettes.COLOURED_PENCIL, ColorPreferencesStore.palette(context))
     }
 
     @Test

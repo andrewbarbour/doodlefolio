@@ -1253,9 +1253,9 @@ fun SharedToolbar(
                     val setting = currentPenSetting ?: return@colorTools
                     var isStrokeMenuOpen by remember { mutableStateOf(false) }
                     var isPickerOpen by remember { mutableStateOf(false) }
-                    // The palette last chosen (stage 5), kept apart from the pen settings; the quick swatches
-                    // show its five toolbar colours (owner, 20 Dec 2026), Everyday's being the favourites
-                    var palette by remember { mutableStateOf(com.boox.day.data.datastore.ColorPreferencesStore.palette(context)) }
+                    // The tool's own palette (stage 6), saved with its settings: switching tools shows
+                    // that tool's. The quick swatches show its five toolbar colours (owner, 20 Dec 2026).
+                    val palette = com.boox.day.editor.tools.BuiltInPalettes.byId(setting.paletteId)
                     val pickColor: (Int) -> Unit = { argb ->
                         onChangeStrokeSetting(activeState.pen.penName, setting.copy(color = argb))
                     }
@@ -1291,9 +1291,10 @@ fun SharedToolbar(
                                 currentColor = setting.color,
                                 toolName = com.boox.day.editor.tools.DrawingTools.forPen(activeState.pen).label,
                                 palette = palette,
+                                palettes = com.boox.day.editor.tools.ToolPalettes.orderedFor(activeState.pen),
+                                // Only the palette changes: the tool keeps its colour
                                 onPaletteChange = {
-                                    palette = it
-                                    com.boox.day.data.datastore.ColorPreferencesStore.setPalette(context, it)
+                                    onChangeStrokeSetting(activeState.pen.penName, setting.copy(paletteId = it.id))
                                 },
                                 onPick = pickColor,
                                 onPenWidth = {

@@ -42,8 +42,8 @@ class ToolSettingsTest {
         }
         assertEquals(Color.BLACK, settings.getValue("BALLPEN").color)
         assertEquals(0xFFFFEB3B.toInt(), settings.getValue("HIGHLIGHTER").color)
-        assertEquals(PaletteIds.HIGHLIGHTER, settings.getValue("HIGHLIGHTER").paletteId)
-        assertEquals(PaletteIds.GRAPHITE, settings.getValue("PENCIL").paletteId)
+        assertEquals("highlighter", settings.getValue("HIGHLIGHTER").paletteId)
+        assertEquals("monochrome", settings.getValue("PENCIL").paletteId)
     }
 
     @Test
@@ -67,7 +67,7 @@ class ToolSettingsTest {
     @Test
     fun settingsSurviveSavingAndLoading() {
         val settings = ToolDefaults.withDefaults(null) +
-            ("BALLPEN" to ToolDefaults.settings.getValue("BALLPEN").copy(color = Color.BLUE, opacity = 0.5f, paletteId = "mine"))
+            ("BALLPEN" to ToolDefaults.settings.getValue("BALLPEN").copy(color = Color.BLUE, opacity = 0.5f, paletteId = "pastel"))
         val saved = Json.encodeToString(EditorSettings(isToolbarOpen = true, pen = Pen.BALLPEN, penSettings = settings, mode = Mode.Draw))
         val loaded = ToolDefaults.withDefaults(Json.decodeFromString<EditorSettings>(saved).penSettings)
         assertEquals(settings, loaded)
@@ -83,8 +83,8 @@ class ToolSettingsTest {
         assertEquals(Color.BLUE, pen.color)
         assertEquals(10f, pen.strokeSize)
         assertEquals(1f, pen.opacity)
-        assertEquals(PaletteIds.INK, pen.paletteId)
-        assertEquals(PaletteIds.MARKER, loaded.getValue("MARKER").paletteId)
+        assertEquals("everyday", pen.paletteId)
+        assertEquals("vibrant", loaded.getValue("MARKER").paletteId)
         assertEquals(ToolDefaults.settings.getValue("HIGHLIGHTER"), loaded.getValue("HIGHLIGHTER"))
     }
 

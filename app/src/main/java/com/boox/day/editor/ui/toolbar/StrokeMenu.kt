@@ -169,10 +169,7 @@ fun ColumnScope.StrokeSizePicker(
         value = value.strokeSize,
         onValueChange = { newSize ->
             onChange(
-                PenSetting(
-                    strokeSize = newSize,
-                    color = value.color
-                )
+                value.copy(strokeSize = newSize)
             )
         },
         values = sizes,
@@ -227,8 +224,7 @@ private fun ColorPicker(
                     .width(if (rows.size > 1) 62.dp else EInkTheme.ColorPicker.columnWidth)
                     .noRippleClickable {
                         onChange(
-                            PenSetting(
-                                strokeSize = value.strokeSize,
+                            value.copy(
                                 color = android.graphics.Color.argb(
                                     (color.alpha * 255).toInt(),
                                     (color.red * 255).toInt(),
@@ -308,9 +304,7 @@ private fun ThicknessPicker(
                 isSelected = value.strokeSize == size,
                 onSelect = {
                     onChange(
-                        PenSetting(
-                            strokeSize = size, color = value.color
-                        )
+                        value.copy(strokeSize = size)
                     )
                 },
                 modifier = Modifier

@@ -112,7 +112,7 @@ fun drawMarkerStroke(
         this.strokeCap = Paint.Cap.ROUND
         this.strokeJoin = Paint.Join.ROUND
         this.isAntiAlias = true
-        this.alpha = 100
+        this.alpha = markerAlpha(paint.color)
 
     }
     if (dots) useMarkerDots(copyPaint, paint.color)
@@ -131,9 +131,19 @@ internal val markerDotsOnScreen: Boolean by lazy {
     com.boox.day.notifications.NotificationPermissionHelper.isBooxDevice()
 }
 
-/** The Highlighter's colour: the Marker's see-through shade (alpha 100) over white, made opaque. */
+/**
+ * The Marker's see-through level for a stroke (Dec 2026): alpha 100, scaled by the stroke's own
+ * alpha, which is its opacity. Strokes saved before opacity existed are opaque (alpha 255), so they
+ * keep alpha 100 and look as they always did.
+ */
+internal fun markerAlpha(color: Int): Int = (MARKER_ALPHA * Color.alpha(color) + 127) / 255
+
+private const val MARKER_ALPHA = 100
+
+/** The Highlighter's colour: the Marker's see-through shade (markerAlpha) over white, made opaque. */
 internal fun highlighterInk(color: Int): Int {
-    fun over(c: Int) = 255 - (255 - c) * 100 / 255
+    val a = markerAlpha(color)
+    fun over(c: Int) = 255 - (255 - c) * a / 255
     return Color.rgb(over(Color.red(color)), over(Color.green(color)), over(Color.blue(color)))
 }
 
@@ -161,7 +171,7 @@ fun drawHighlighterStroke(
 private fun highlighterPaint(ink: Paint, color: Int, dots: Boolean, live: Boolean) {
     when {
         dots -> useMarkerDots(ink, color)
-        live -> { ink.color = color; ink.alpha = 100 }
+        live -> { ink.color = color; ink.alpha = markerAlpha(color) }
         else -> {
             ink.color = highlighterInk(color)
             ink.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DARKEN)
@@ -327,7 +337,7 @@ fun drawStroke(
         val width = if (stroke.pen in listOf(Pen.BRUSH, Pen.FOUNTAIN, Pen.PENCIL))
             stroke.size * (0.6f + 0.4f * ratio) else stroke.size
         if (stroke.pen == Pen.MARKER && !GlobalAppSettings.current.neoTools) {
-            if (markerDots) useMarkerDots(paint, paint.color) else paint.alpha = 100
+            if (markerDots) useMarkerDots(paint, paint.color) else paint.alpha = markerAlpha(paint.color)
         }
         if (stroke.pen == Pen.HIGHLIGHTER) highlighterPaint(paint, paint.color, markerDots, live)
         canvas.drawCircle(point.x, point.y, width / 2f, paint)

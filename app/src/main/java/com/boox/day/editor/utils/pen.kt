@@ -39,11 +39,20 @@ fun penToStroke(pen: Pen): Int {
 }
 
 
+/**
+ * One drawing tool's settings, kept separately for each [Pen] and saved with the editor settings.
+ * [color]: the chosen colour, opaque. [opacity]: 0.05 to 1, applied to new strokes only (see
+ * com.boox.day.editor.tools.strokeColor). [paletteId]: the colour palette the tool shows; blank in
+ * settings saved before Dec 2026, filled in by ToolDefaults.withDefaults. The new fields have
+ * defaults, so settings saved by earlier versions still load.
+ */
 @Serializable
 data class PenSetting(
     var strokeSize: Float,
     //TODO: Rename to strokeColor
-    var color: Int
+    var color: Int,
+    var opacity: Float = 1f,
+    var paletteId: String = ""
 )
 
 typealias NamedSettings = Map<String, PenSetting>

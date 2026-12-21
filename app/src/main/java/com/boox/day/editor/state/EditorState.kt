@@ -160,19 +160,9 @@ class EditorState(
     // Set to false for MemosCanvasArea/TasksCanvasArea where SharedToolbar is external
     var hasInternalToolbar by mutableStateOf(true)
 
-    private val defaultPenSettings: Map<String, PenSetting> = mapOf(
-        Pen.BALLPEN.penName to PenSetting(5f, Color.BLACK),
-        Pen.REDBALLPEN.penName to PenSetting(5f, Color.RED),
-        Pen.BLUEBALLPEN.penName to PenSetting(5f, Color.BLUE),
-        Pen.GREENBALLPEN.penName to PenSetting(5f, Color.GREEN),
-        Pen.PENCIL.penName to PenSetting(5f, Color.BLACK),
-        Pen.BRUSH.penName to PenSetting(5f, Color.BLACK),
-        Pen.MARKER.penName to PenSetting(40f, Color.LTGRAY),
-        Pen.HIGHLIGHTER.penName to PenSetting(40f, 0xFFFFEB3B.toInt()),
-        Pen.FOUNTAIN.penName to PenSetting(5f, Color.BLACK)
-    )
+    // Each tool keeps its own settings (colour, width, opacity, palette): editor/tools/ToolSettings.kt
     var penSettings by mutableStateOf(
-        defaultPenSettings + (persistedEditorSettings?.penSettings ?: emptyMap())
+        com.boox.day.editor.tools.ToolDefaults.withDefaults(persistedEditorSettings?.penSettings)
     )
 
     val selectionState = SelectionState()

@@ -87,6 +87,7 @@ import com.boox.day.editor.utils.onSurfaceDestroy
 import com.boox.day.editor.utils.onSurfaceInit
 import com.boox.day.editor.utils.partialRefreshRegionOnce
 import com.boox.day.editor.utils.penToStroke
+import com.boox.day.editor.tools.strokeColor
 import com.boox.day.editor.utils.pointsToPath
 import com.boox.day.editor.utils.prepareForPartialUpdate
 import com.boox.day.editor.utils.refreshCanvasRegion
@@ -914,7 +915,7 @@ class DrawCanvas(
                                 targetPage,
                                 strokeHistoryBatch,
                                 currentPenSettings.strokeSize,
-                                currentPenSettings.color,
+                                currentPenSettings.strokeColor(),
                                 currentPen,
                                 linePoints
                             )
@@ -966,7 +967,7 @@ class DrawCanvas(
                                     targetPage,
                                     strokeHistoryBatch,
                                     currentPenSettings.strokeSize,
-                                    currentPenSettings.color,
+                                    currentPenSettings.strokeColor(),
                                     currentPen,
                                     scaledPoints
                                 )
@@ -1203,7 +1204,7 @@ class DrawCanvas(
                 val size = if (kind == LiveInk.Kind.ERASER) {
                     if (state.eraser == Eraser.PEN) ERASER_WIDTH else 3f
                 } else settings.strokeSize
-                live.begin(point!!, kind, state.pen, size, settings.color,
+                live.begin(point!!, kind, state.pen, size, settings.strokeColor(),
                     pressure.toInt().coerceAtLeast(1), page.scroll, zoom)
             }
             MotionEvent.ACTION_MOVE -> live.extend(point!!)

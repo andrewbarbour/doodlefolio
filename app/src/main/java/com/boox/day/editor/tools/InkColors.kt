@@ -25,11 +25,31 @@ object InkColors {
      * Too light to stand out on a white bar without an outline: less than 3 : 1 contrast with white
      * (the WCAG rule for controls), so a relative luminance above 0.3. White, yellow and light grey are.
      */
-    fun isLight(color: Int): Boolean {
+    fun isLight(color: Int): Boolean = luminance(color) > 0.3
+
+    /** WCAG relative luminance, 0 (black) to 1 (white); alpha ignored. */
+    fun luminance(color: Int): Double {
         fun channel(shift: Int): Double {
             val c = ((color shr shift) and 0xFF) / 255.0
             return if (c <= 0.03928) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
         }
-        return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0) > 0.3
+        return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
     }
+
+    /** WCAG contrast ratio between two colours, 1 to 21. */
+    fun contrast(a: Int, b: Int): Double {
+        val la = luminance(a) + 0.05
+        val lb = luminance(b) + 0.05
+        return maxOf(la, lb) / minOf(la, lb)
+    }
+
+    /**
+     * The icon colour for a tool on a square of its own colour [background] (Dec 2026, owner): white
+     * or dark ink, whichever stands out more, so a light yellow Highlighter gets a dark icon.
+     */
+    fun iconOn(background: Int): Int =
+        if (contrast(ICON_DARK, background) > contrast(ICON_LIGHT, background)) ICON_DARK else ICON_LIGHT
+
+    const val ICON_DARK = 0xFF202124.toInt()
+    const val ICON_LIGHT = 0xFFFFFFFF.toInt()
 }

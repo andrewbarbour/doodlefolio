@@ -32,4 +32,21 @@ class InkColorsTest {
         for (color in listOf(InkColors.BLACK, InkColors.BLUE, InkColors.RED, InkColors.GREEN, InkColors.PURPLE)) assertFalse(color.name, InkColors.isLight(color.argb))
         assertFalse(InkColors.isLight(android.graphics.Color.BLACK))
     }
+
+    @Test
+    fun theToolIconStandsOutOnItsColour() {
+        // Light colours (the Highlighter's yellows, pastels, white, light grey) get a dark icon
+        for (light in listOf(0xFFFFEB3B, 0xFFFFF59D, 0xFFF6E3A1, 0xFFC5E1A5, 0xFFFFFFFF, 0xFFCCCCCC, 0xFFFFB74D, 0xFF80DEEA))
+            assertEquals(light.toString(16), InkColors.ICON_DARK, InkColors.iconOn(light.toInt()))
+        // Dark and strong colours keep the white icon
+        for (dark in listOf(InkColors.BLACK, InkColors.BLUE, InkColors.RED, InkColors.GREEN, InkColors.PURPLE))
+            assertEquals(dark.name, InkColors.ICON_LIGHT, InkColors.iconOn(dark.argb))
+        // Whichever it picks reads at least 4.5 : 1 on every built-in colour, or the best of the two
+        for (palette in BuiltInPalettes.all) for (c in palette.colors) {
+            val icon = InkColors.iconOn(c.argb)
+            val other = if (icon == InkColors.ICON_DARK) InkColors.ICON_LIGHT else InkColors.ICON_DARK
+            assertTrue(c.name, InkColors.contrast(icon, c.argb) >= InkColors.contrast(other, c.argb))
+            assertTrue(c.name, InkColors.contrast(icon, c.argb) >= 3.0)
+        }
+    }
 }

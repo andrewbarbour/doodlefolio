@@ -19,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
@@ -68,7 +70,13 @@ fun ToolbarButton(
     }
     val tint = when {
         !enabled || muted -> EInkTheme.Disabled.foreground
+        // On the tool's own colour: white or dark, whichever stands out more (Dec 2026)
+        (isPressed || isSelected) && penColor != null ->
+            Color(com.boox.day.editor.tools.InkColors.iconOn(penColor.compositeOver(Color.White).toArgb()))
         isPressed || isSelected -> EInkTheme.Selection.foreground
+        // A colour too light for the white bar (yellow, white) shows as dark ink instead
+        penColor != null && com.boox.day.editor.tools.InkColors.isLight(penColor.compositeOver(Color.White).toArgb()) ->
+            Color(com.boox.day.editor.tools.InkColors.ICON_DARK)
         penColor != null -> penColor
         else -> EInkTheme.Toolbar.iconColor
     }

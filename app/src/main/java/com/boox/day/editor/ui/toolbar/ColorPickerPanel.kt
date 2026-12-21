@@ -15,6 +15,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Text
@@ -77,7 +82,21 @@ fun ColorPickerPopup(
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)
     ) {
-        ColorPickerPanel(currentColor, toolName, palette, onPaletteChange, onPick, onPenWidth, onDismiss, palettes = palettes)
+        // The custom colour editor takes the panel's place (stage 7); Apply and Cancel bring it back
+        var editing by remember { mutableStateOf(false) }
+        if (editing) {
+            CustomColorEditor(
+                initialColor = currentColor,
+                toolName = toolName,
+                onApply = { onPick(it); editing = false },
+                onCancel = { editing = false }
+            )
+        } else {
+            ColorPickerPanel(
+                currentColor, toolName, palette, onPaletteChange, onPick, onPenWidth, onDismiss,
+                palettes = palettes, onCustomColor = { editing = true }
+            )
+        }
     }
 }
 
@@ -92,6 +111,7 @@ fun ColorPickerPanel(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     palettes: List<ColorPalette> = BuiltInPalettes.all,
+    onCustomColor: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(12.dp)
     Column(
@@ -130,24 +150,27 @@ fun ColorPickerPanel(
         }
         SwatchGrid(palette.colors, currentColor, onPick, columns = PALETTE_COLUMNS)
 
-        // 4. Custom colour: the entry point, not yet working (next step)
+        // 4. Custom colour: opens the custom colour editor (stage 7)
         Spacer(Modifier.height(8.dp))
+        val tint = if (onCustomColor != null) INK else MUTED
         Row(
             Modifier
+                .fillMaxWidth()
                 .height(48.dp)
-                .semantics(mergeDescendants = true) { disabled() },
+                .semantics(mergeDescendants = true) { role = Role.Button; if (onCustomColor == null) disabled() }
+                .noRippleClickable { onCustomColor?.invoke() },
             verticalAlignment = Alignment.CenterVertically
         ) {
             Canvas(Modifier.size(SWATCH)) {
                 val r = 15.dp.toPx()
-                drawCircle(MUTED, r, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))))
+                drawCircle(tint, r, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))))
                 val arm = 6.dp.toPx()
-                drawLine(MUTED, Offset(center.x - arm, center.y), Offset(center.x + arm, center.y), 1.5.dp.toPx())
-                drawLine(MUTED, Offset(center.x, center.y - arm), Offset(center.x, center.y + arm), 1.5.dp.toPx())
+                drawLine(tint, Offset(center.x - arm, center.y), Offset(center.x + arm, center.y), 1.5.dp.toPx())
+                drawLine(tint, Offset(center.x, center.y - arm), Offset(center.x, center.y + arm), 1.5.dp.toPx())
             }
             Column(Modifier.padding(start = 8.dp)) {
-                Text("Custom colour", fontSize = 15.sp, color = MUTED)
-                Text("Coming soon", fontSize = 12.sp, color = MUTED)
+                Text("Custom colour…", fontSize = 15.sp, color = tint)
+                Text("Mix any colour or type a hex code", fontSize = 12.sp, color = MUTED)
             }
         }
 

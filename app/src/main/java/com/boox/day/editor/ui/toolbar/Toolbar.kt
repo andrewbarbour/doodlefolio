@@ -2822,19 +2822,34 @@ private fun regularOverflowFor(fixed: Dp, barWidth: Dp, isMemos: Boolean): Set<B
  * LocalConfiguration makes this run again on each rotation; the width comes from the window manager,
  * because the app's own density override (AppDensity) can leave the configuration's width at the
  * old orientation's.
+ *
+ * The window manager is the Activity's own: Android 16 on the TCL refuses currentWindowMetrics through
+ * the app's density-wrapped context (UnsupportedOperationException, 1.1.8-51). Any failure falls back
+ * to the display metrics, so reading the width can never crash the app.
  */
 @Composable
 internal fun rotatedScreenWidthPx(): Float {
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     val context = androidx.compose.ui.platform.LocalContext.current
     config.orientation  // read so this runs again on each rotation
-    return run {
-        val wm = context.getSystemService(android.view.WindowManager::class.java)
-        if (android.os.Build.VERSION.SDK_INT >= 30 && wm != null) wm.currentWindowMetrics.bounds.width().toFloat()
-        else {
+    val fallback = context.resources.displayMetrics.widthPixels.toFloat()
+    return try {
+        val activity = context.findActivity()
+        if (activity == null) fallback
+        else if (android.os.Build.VERSION.SDK_INT >= 30) {
+            activity.windowManager.currentWindowMetrics.bounds.width().toFloat().takeIf { it > 0f } ?: fallback
+        } else {
             val size = android.graphics.Point()
-            @Suppress("DEPRECATION") wm?.defaultDisplay?.getRealSize(size)
-            size.x.toFloat().takeIf { it > 0f } ?: context.resources.displayMetrics.widthPixels.toFloat()
+            @Suppress("DEPRECATION") activity.windowManager.defaultDisplay.getRealSize(size)
+            size.x.toFloat().takeIf { it > 0f } ?: fallback
         }
+    } catch (_: Exception) {
+        fallback
     }
+}
+
+private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

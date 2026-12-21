@@ -86,18 +86,18 @@ class ColorPickerPanelTest {
     }
 
     @Test
-    fun theToolsOwnPaletteCanBeMadeEditedAndStaysCompact() {
-        val own = OwnPaletteActions("My Pen", exists = true, onMake = {}, onEditColor = { _, _ -> }, onDelete = {})
-        val mine = com.boox.day.editor.tools.CustomPalettes.create(com.boox.day.editor.utils.Pen.BALLPEN, BuiltInPalettes.EVERYDAY)
-        render("picker-make-own", InkColors.BLUE.argb, BuiltInPalettes.PASTEL, own)
-        render("picker-own", InkColors.BLUE.argb, mine, own)
-        val editing = render("picker-own-editing", InkColors.BLUE.argb, mine, own, editing = true)
+    fun aPalettesColoursCanBeEditedAndThePanelStaysCompact() {
+        val edits = PaletteEditActions(onEditColor = { _, _, _ -> }, onReset = {})
+        val edited = com.boox.day.editor.tools.PaletteEdits.withColor(BuiltInPalettes.EVERYDAY, 1, 0xFFE0115F.toInt())
+        render("picker-edit-button", InkColors.BLUE.argb, BuiltInPalettes.PASTEL, edits)
+        render("picker-edited", InkColors.BLUE.argb, edited, edits)
+        val editing = render("picker-editing", InkColors.BLUE.argb, edited, edits, editing = true)
         assertTrue("${editing.height}", editing.height <= 500)
     }
 
     private fun render(
         name: String, color: Int, palette: ColorPalette = BuiltInPalettes.EVERYDAY,
-        own: OwnPaletteActions? = null, editing: Boolean = false,
+        edits: PaletteEditActions? = null, editing: Boolean = false,
     ): Rect {
         var bounds = Rect.Zero
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
@@ -108,7 +108,7 @@ class ColorPickerPanelTest {
                     Box(Modifier.size(340.dp, 620.dp).background(Color(0xFFEEEEEE))) {
                         ColorPickerPanel(
                             currentColor = color, toolName = "Pen", palette = palette, onPaletteChange = {},
-                            onPick = {}, onPenWidth = {}, onClose = {}, own = own, editingOwn = editing,
+                            onPick = {}, onPenWidth = {}, onClose = {}, edits = edits, editing = editing,
                             modifier = Modifier.onGloballyPositioned { bounds = it.boundsInRoot() }
                         )
                     }

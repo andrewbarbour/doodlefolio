@@ -83,19 +83,20 @@ object ToolPalettes {
         return preferred + BuiltInPalettes.all.filterNot { it in preferred }
     }
 
-    /** What [pen]'s picker lists: its own palette [custom], if it has one, first (stage 8), then [orderedFor]. */
-    fun listFor(pen: Pen, custom: ColorPalette?): List<ColorPalette> = listOfNotNull(custom) + orderedFor(pen)
+    /** What [pen]'s picker lists: [orderedFor], each palette as [pen] has [edits] of it (stage 8). */
+    fun listFor(pen: Pen, edits: Map<String, ColorPalette>): List<ColorPalette> =
+        orderedFor(pen).map { edits[it.id] ?: it }
 
-    /** The palette a tool starts with: the first built-in one in its order. */
+    /** The palette a tool starts with: the first in its order. */
     fun defaultFor(pen: Pen): ColorPalette = orderedFor(pen).first()
 
     /**
-     * The palette [pen] shows for its saved [paletteId]: its own palette [custom] when chosen, a
-     * built-in one by id, else (its own palette deleted, or an id from a newer version) its default.
+     * The palette [pen] shows for its saved [paletteId], with its [edits]; for an unknown id (one
+     * from a newer version, or test build 1.1.8-45's "My" palettes), its default.
      */
-    fun resolve(pen: Pen, paletteId: String, custom: ColorPalette?): ColorPalette = when {
-        custom != null && paletteId == custom.id -> custom
-        else -> BuiltInPalettes.all.firstOrNull { it.id == paletteId } ?: defaultFor(pen)
+    fun resolve(pen: Pen, paletteId: String, edits: Map<String, ColorPalette>): ColorPalette {
+        val list = listFor(pen, edits)
+        return list.firstOrNull { it.id == paletteId } ?: list.first()
     }
 }
 

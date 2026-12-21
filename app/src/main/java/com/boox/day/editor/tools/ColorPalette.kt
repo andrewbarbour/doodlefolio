@@ -3,7 +3,8 @@ package com.boox.day.editor.tools
 /**
  * A palette of colours for the colour picker (Dec 2026, colour picker redesign stage 5).
  * [id]: stable, saved with each tool's settings; never rename one. [builtIn]: one of
- * [BuiltInPalettes], not made by the user (user palettes come later and will be false).
+ * [BuiltInPalettes]. [edited]: a built-in palette whose colours a tool has changed (stage 8, owner,
+ * 21 Dec 2026): same id and name, the tool's own colours (PaletteEdits).
  * [colors]: [SIZE] of them, in order; all of them are on the toolbar while the palette is the
  * tool's (owner, 20 Dec 2026).
  */
@@ -13,6 +14,7 @@ data class ColorPalette(
     val description: String? = null,
     val colors: List<NamedColor>,
     val builtIn: Boolean = true,
+    val edited: Boolean = false,
 ) {
     companion object {
         /** Colours in a palette (owner, 20 Dec 2026): every one fits on the toolbar. */

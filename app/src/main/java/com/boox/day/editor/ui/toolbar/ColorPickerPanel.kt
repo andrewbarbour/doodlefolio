@@ -57,28 +57,23 @@ import com.boox.day.ui.noRippleClickable
 
 
 /**
- * What the picker can do with the tool's own palette (Dec 2026, colour picker redesign stage 8):
- * each tool may have one, made from a palette and edited colour by colour. [name]: "My Pen".
- * [exists]: whether the tool has one yet (making another replaces it). [onMake]: make it from a
- * palette's colours and choose it. [onEditColor]: give colour number [Int] a new colour.
- * [onDelete]: remove it; the tool goes back to its default palette.
+ * What the picker can do with the tool's palette edits (Dec 2026, colour picker redesign stage 8;
+ * owner, 21 Dec 2026): any palette's colours can be changed for this tool. [onEditColor]: give
+ * [palette]'s colour number [Int] a new colour. [onReset]: [palette]'s original colours again.
  */
-class OwnPaletteActions(
-    val name: String,
-    val exists: Boolean,
-    val onMake: (ColorPalette) -> Unit,
-    val onEditColor: (Int, Int) -> Unit,
-    val onDelete: () -> Unit,
+class PaletteEditActions(
+    val onEditColor: (palette: ColorPalette, index: Int, argb: Int) -> Unit,
+    val onReset: (palette: ColorPalette) -> Unit,
 )
 
 /**
  * The colour picker (Dec 2026, colour picker redesign stages 4 to 8): a small panel anchored to the
- * colour wheel: the colour in use, the palette (with a selector for the tool's palettes, its own
- * first), the tool's own palette's actions and a custom colour. A pick changes the tool in hand at
- * once and the panel stays open, so the colour in use shows the change; changing palette changes
- * only the swatches; the palettes are listed in [palettes] order. It closes with × or a tap outside,
- * which is not drawn on the page. The custom colour editor (stage 7) opens in its place, for a
- * one-off colour or one of the own palette's colours.
+ * colour wheel: the colour in use, the palette (with a selector for the tool's palettes), Edit
+ * colours, and a custom colour. A pick changes the tool in hand at once and the panel stays open,
+ * so the colour in use shows the change; changing palette changes only the swatches; the palettes
+ * are listed in [palettes] order. It closes with × or a tap outside, which is not drawn on the
+ * page. The custom colour editor (stage 7) opens in its place, for a one-off colour or for one of
+ * the palette's colours while they are being edited.
  */
 @Composable
 fun ColorPickerPopup(
@@ -90,7 +85,7 @@ fun ColorPickerPopup(
     onPenWidth: () -> Unit,
     onDismiss: () -> Unit,
     palettes: List<ColorPalette> = BuiltInPalettes.all,
-    own: OwnPaletteActions? = null,
+    edits: PaletteEditActions? = null,
 ) {
     val density = LocalDensity.current
     val position = with(density) { AnchoredPanelPosition(margin = 8.dp.roundToPx(), gap = 6.dp.roundToPx()) }
@@ -99,9 +94,10 @@ fun ColorPickerPopup(
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)
     ) {
-        // Which colour the editor is open for: ONE_OFF, or a colour of the tool's own palette
+        // Which colour the editor is open for: ONE_OFF, or one of the palette's colours
         var editorFor by remember { mutableStateOf<Int?>(null) }
-        var editingOwn by remember { mutableStateOf(false) }
+        // Editing the palette's colours; choosing another palette ends it
+        var editing by remember(palette.id) { mutableStateOf(false) }
         val slot = editorFor
         when {
             slot == ONE_OFF -> CustomColorEditor(
@@ -110,22 +106,22 @@ fun ColorPickerPopup(
                 onApply = { onPick(it); editorFor = null },
                 onCancel = { editorFor = null }
             )
-            slot != null && own != null && slot in palette.colors.indices -> CustomColorEditor(
+            slot != null && edits != null && slot in palette.colors.indices -> CustomColorEditor(
                 initialColor = palette.colors[slot].argb,
                 toolName = toolName,
                 title = "Edit colour",
-                subtitle = "Colour ${slot + 1} of ${own.name}",
-                onApply = { own.onEditColor(slot, it); editorFor = null },
+                subtitle = "Colour ${slot + 1} of ${palette.name}",
+                onApply = { edits.onEditColor(palette, slot, it); editorFor = null },
                 onCancel = { editorFor = null }
             )
             else -> ColorPickerPanel(
                 currentColor, toolName, palette, onPaletteChange, onPick, onPenWidth, onDismiss,
                 palettes = palettes,
                 onCustomColor = { editorFor = ONE_OFF },
-                own = own,
-                editingOwn = editingOwn && !palette.builtIn,
-                onEditingOwnChange = { editingOwn = it },
-                onEditOwnColor = { editorFor = it },
+                edits = edits,
+                editing = editing,
+                onEditingChange = { editing = it },
+                onEditColor = { editorFor = it },
             )
         }
     }
@@ -145,10 +141,10 @@ fun ColorPickerPanel(
     modifier: Modifier = Modifier,
     palettes: List<ColorPalette> = BuiltInPalettes.all,
     onCustomColor: (() -> Unit)? = null,
-    own: OwnPaletteActions? = null,
-    editingOwn: Boolean = false,
-    onEditingOwnChange: (Boolean) -> Unit = {},
-    onEditOwnColor: (Int) -> Unit = {},
+    edits: PaletteEditActions? = null,
+    editing: Boolean = false,
+    onEditingChange: (Boolean) -> Unit = {},
+    onEditColor: (Int) -> Unit = {},
 ) {
     val shape = RoundedCornerShape(12.dp)
     Column(
@@ -177,22 +173,26 @@ fun ColorPickerPanel(
         // 2. The palette: which one, then its colours
         SectionTitle("Palette")
         PaletteSelector(palettes, palette, onPaletteChange)
-        val hint = if (editingOwn) "Tap a colour to change it" else palette.description
+        val hint = when {
+            editing -> "Tap a colour to change it"
+            palette.edited -> "Edited for the $toolName"
+            else -> palette.description
+        }
         hint?.let {
-            Text(it, fontSize = 12.sp, color = if (editingOwn) INK else MUTED, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Text(it, fontSize = 12.sp, color = if (editing) INK else MUTED, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
         }
-        if (editingOwn) {
-            SwatchGrid(palette.colors, currentColor, onPick, columns = PALETTE_COLUMNS, onPickAt = onEditOwnColor, editing = true)
+        if (editing) {
+            SwatchGrid(palette.colors, currentColor, onPick, columns = PALETTE_COLUMNS, onPickAt = onEditColor, editing = true)
         } else {
             SwatchGrid(palette.colors, currentColor, onPick, columns = PALETTE_COLUMNS)
         }
 
-        // 3. The tool's own palette (stage 8): make it from this palette, or edit or delete it
-        own?.let { OwnPaletteRow(it, palette, editingOwn, onEditingOwnChange) }
+        // 3. Edit this palette's colours for the tool (stage 8)
+        edits?.let { EditColoursRow(it, palette, editing, onEditingChange) }
 
         // 4. Custom colour: a one-off colour from the custom colour editor (stage 7)
-        if (!editingOwn) {
+        if (!editing) {
             val tint = if (onCustomColor != null) INK else MUTED
             Row(
                 Modifier
@@ -230,31 +230,20 @@ fun ColorPickerPanel(
 }
 
 /**
- * The own palette's actions under the swatches. On a built-in palette: make the tool's own from it
- * (a second tap confirms replacing the one it has). On the own palette: Edit colours, or while
- * editing, Done and Delete (a second tap confirms).
+ * Under the swatches: Edit colours; while editing, Done and (once edited) Reset to original, which
+ * a second tap confirms.
  */
 @Composable
-private fun OwnPaletteRow(own: OwnPaletteActions, palette: ColorPalette, editing: Boolean, onEditingChange: (Boolean) -> Unit) {
-    var confirming by remember(palette.id, editing) { mutableStateOf(false) }
+private fun EditColoursRow(edits: PaletteEditActions, palette: ColorPalette, editing: Boolean, onEditingChange: (Boolean) -> Unit) {
+    var confirming by remember(palette.id, editing, palette.edited) { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        when {
-            palette.builtIn -> ActionButton(
-                when {
-                    !own.exists -> "Make ${own.name} from this…"
-                    confirming -> "Tap again to replace ${own.name}"
-                    else -> "Replace ${own.name} with this…"
-                },
-                Modifier.weight(1f), strong = confirming
-            ) {
-                if (own.exists && !confirming) confirming = true
-                else { own.onMake(palette); onEditingChange(true) }
-            }
-            !editing -> ActionButton("Edit colours…", Modifier.weight(1f)) { onEditingChange(true) }
-            else -> {
-                ActionButton("Done", Modifier.weight(1f), strong = true) { onEditingChange(false) }
-                ActionButton(if (confirming) "Tap again to delete" else "Delete ${own.name}", Modifier.weight(1.4f), danger = true) {
-                    if (!confirming) confirming = true else { onEditingChange(false); own.onDelete() }
+        if (!editing) {
+            ActionButton("Edit colours…", Modifier.weight(1f)) { onEditingChange(true) }
+        } else {
+            ActionButton("Done", Modifier.weight(1f), strong = true) { onEditingChange(false) }
+            if (palette.edited) {
+                ActionButton(if (confirming) "Tap again to reset" else "Reset to original", Modifier.weight(1.4f), danger = true) {
+                    if (!confirming) confirming = true else edits.onReset(palette)
                 }
             }
         }
@@ -315,7 +304,7 @@ private fun PaletteSelector(palettes: List<ColorPalette>, selected: ColorPalette
                     .height(56.dp)
                     .border(if (isSelected) 2.dp else 1.dp, if (isSelected) INK else CHIP_BORDER, chipShape)
                     .semantics(mergeDescendants = true) {
-                        contentDescription = listOfNotNull(palette.name, palette.description).joinToString(": ")
+                        contentDescription = listOfNotNull(palette.name + if (palette.edited) ", edited" else "", palette.description).joinToString(": ")
                         this.selected = isSelected
                         role = Role.RadioButton
                     }
@@ -326,7 +315,8 @@ private fun PaletteSelector(palettes: List<ColorPalette>, selected: ColorPalette
                 PaletteMiniature(palette)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    palette.name,
+                    // An edited palette: a pencil after its name
+                    if (palette.edited) "${palette.name} \u270E" else palette.name,
                     fontSize = 11.sp,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     color = INK,
@@ -356,7 +346,7 @@ internal fun PaletteMiniature(palette: ColorPalette, modifier: Modifier = Modifi
 
 /**
  * Swatches [columns] to a row, spread across the panel (owner, 20 Dec 2026), the tool's colour
- * ringed. [editing]: the own palette's colours being edited: no ring, and a tap gives [onPickAt]
+ * ringed. [editing]: the palette's colours being edited: no ring, and a tap gives [onPickAt]
  * the colour's number instead of picking it.
  */
 @Composable

@@ -1254,12 +1254,20 @@ fun SharedToolbar(
                     var isStrokeMenuOpen by remember { mutableStateOf(false) }
                     var isPickerOpen by remember { mutableStateOf(false) }
                     // The tool's palette (stage 6), saved with its settings: switching tools shows that
-                    // tool's. The quick swatches show all its colours (owner, 20 Dec 2026). Each tool may
-                    // have one palette of its own (stage 8), kept in CustomPaletteStore.
+                    // tool's. The quick swatches show all its colours (owner, 20 Dec 2026). Each tool can
+                    // edit any palette's colours for itself (stage 8), kept in CustomPaletteStore.
                     val pen = activeState.pen
-                    var ownRevision by remember { mutableStateOf(0) }
-                    val ownPalette = remember(pen, ownRevision) { com.boox.day.data.datastore.CustomPaletteStore.load(context, pen) }
-                    val palette = com.boox.day.editor.tools.ToolPalettes.resolve(pen, setting.paletteId, ownPalette)
+                    var editRevision by remember { mutableStateOf(0) }
+                    // A "My" palette from test build 1.1.8-45 becomes edits of the palette it came from
+                    LaunchedEffect(pen) {
+                        val from = com.boox.day.data.datastore.CustomPaletteStore.carryOverOwnPalette(context, pen)
+                        if (from != null) {
+                            editRevision++
+                            if (setting.paletteId.startsWith("custom_")) onChangeStrokeSetting(pen.penName, setting.copy(paletteId = from))
+                        }
+                    }
+                    val edits = remember(pen, editRevision) { com.boox.day.data.datastore.CustomPaletteStore.editsFor(context, pen) }
+                    val palette = com.boox.day.editor.tools.ToolPalettes.resolve(pen, setting.paletteId, edits)
                     val pickColor: (Int) -> Unit = { argb ->
                         onChangeStrokeSetting(activeState.pen.penName, setting.copy(color = argb))
                     }
@@ -1295,32 +1303,20 @@ fun SharedToolbar(
                                 currentColor = setting.color,
                                 toolName = com.boox.day.editor.tools.DrawingTools.forPen(activeState.pen).label,
                                 palette = palette,
-                                palettes = com.boox.day.editor.tools.ToolPalettes.listFor(pen, ownPalette),
-                                own = OwnPaletteActions(
-                                    name = com.boox.day.editor.tools.CustomPalettes.nameFor(pen),
-                                    exists = ownPalette != null,
-                                    // Made from a palette and chosen; the tool keeps its colour
-                                    onMake = { from ->
-                                        val made = com.boox.day.editor.tools.CustomPalettes.create(pen, from)
-                                        com.boox.day.data.datastore.CustomPaletteStore.save(context, pen, made)
-                                        ownRevision++
-                                        onChangeStrokeSetting(pen.penName, setting.copy(paletteId = made.id))
-                                    },
+                                palettes = com.boox.day.editor.tools.ToolPalettes.listFor(pen, edits),
+                                edits = PaletteEditActions(
                                     // A colour changed: if the tool was using it, the tool takes the new one
-                                    onEditColor = { index, argb ->
-                                        ownPalette?.let { own ->
-                                            val edited = com.boox.day.editor.tools.CustomPalettes.withColor(pen, own, index, argb)
-                                            com.boox.day.data.datastore.CustomPaletteStore.save(context, pen, edited)
-                                            ownRevision++
-                                            val old = own.colors.getOrNull(index)?.argb
-                                            if (old != null && com.boox.day.editor.tools.InkColors.sameColor(old, setting.color)) pickColor(argb)
-                                        }
+                                    onEditColor = { edited, index, argb ->
+                                        val changed = com.boox.day.editor.tools.PaletteEdits.withColor(edited, index, argb)
+                                        com.boox.day.data.datastore.CustomPaletteStore.save(context, pen, changed)
+                                        editRevision++
+                                        val old = edited.colors.getOrNull(index)?.argb
+                                        if (old != null && com.boox.day.editor.tools.InkColors.sameColor(old, setting.color)) pickColor(argb)
                                     },
-                                    // Gone: the tool goes back to its default palette, keeping its colour
-                                    onDelete = {
-                                        com.boox.day.data.datastore.CustomPaletteStore.delete(context, pen)
-                                        ownRevision++
-                                        onChangeStrokeSetting(pen.penName, setting.copy(paletteId = com.boox.day.editor.tools.ToolPalettes.defaultFor(pen).id))
+                                    // The original colours again; the tool keeps its colour
+                                    onReset = { edited ->
+                                        com.boox.day.data.datastore.CustomPaletteStore.reset(context, pen, edited.id)
+                                        editRevision++
                                     },
                                 ),
                                 // Only the palette changes: the tool keeps its colour

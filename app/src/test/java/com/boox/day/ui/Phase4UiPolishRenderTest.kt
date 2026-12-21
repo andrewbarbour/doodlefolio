@@ -77,11 +77,13 @@ class Phase4UiPolishRenderTest {
     fun lassoSelectionBarFitsAllDevicesAndScales() {
         for (device in devices) for (scale in scales) {
             val availableDp = (device.width - 16).dp
-            val compactTwoRow = availableDp < 470.dp || (availableDp < 540.dp && scale > 1.1f)
+            val compactTwoRow = com.boox.day.editor.ui.lassoBarNeedsTwoRows(availableDp, scale)
             val bounds = renderScreen(device, "lasso", scale) { measure ->
                 LassoSelectionBar(
                     onCut = {},
                     onCopy = {},
+                    onShare = {},
+                    onSaveDoodle = {},
                     onDuplicate = {},
                     onDelete = {},
                     onRead = {},

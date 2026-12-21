@@ -63,8 +63,10 @@ import com.boox.day.ui.noRippleClickable
 import com.boox.day.ui.theme.EInkTheme
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Copy
+import compose.icons.feathericons.Download
 import compose.icons.feathericons.Scissors
 import compose.icons.feathericons.Share2
+import kotlinx.coroutines.launch
 
 val strokeStyle = Stroke(
     width = 2f,
@@ -81,6 +83,7 @@ fun SelectedBitmap(
     onScheduleSelection: ((List<DbStroke>) -> Unit)? = null
 ) {
     val density = LocalDensity.current
+    val doodleScope = androidx.compose.runtime.rememberCoroutineScope()
     val selectionState = controlTower.getSnapshotOfSelectionState()
     if (selectionState.selectedBitmap == null) return
 
@@ -255,6 +258,14 @@ fun SelectedBitmap(
                     onCut = { controlTower.cutSelectionToClipboard(context) },
                     onCopy = { controlTower.copySelectionToClipboard(context) },
                     onShare = { selectionState.selectedBitmap?.let { com.boox.day.io.shareBitmap(context, it) } },
+                    onSaveDoodle = {
+                        selectionState.selectedBitmap?.let { bitmap ->
+                            doodleScope.launch {
+                                val saved = com.boox.day.io.Doodles.save(context, bitmap)
+                                android.widget.Toast.makeText(context, com.boox.day.io.Doodles.message(saved), android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    },
                     onDuplicate = { controlTower.duplicateSelection() },
                     onDelete = { controlTower.deleteSelection() },
                     onRead = { DrawCanvas.openHandwritingRecognitionSignal.tryEmit(Unit) },
@@ -281,7 +292,7 @@ fun SelectedBitmap(
                             handler(strokes)
                         }
                     },
-                    compactTwoRow = availableWidthDp < 470.dp || (availableWidthDp < 540.dp && density.fontScale > 1.1f),
+                    compactTwoRow = lassoBarNeedsTwoRows(availableWidthDp, density.fontScale),
                     modifier = Modifier
                         .offset { offset }
                         .onSizeChanged { barSizePx = it }
@@ -291,6 +302,10 @@ fun SelectedBitmap(
 
     }
 }
+
+/** The lasso bar on two rows (edit buttons, then AI chips) when one row won't fit; wider since Share and Save Doodle (Dec 2026). */
+internal fun lassoBarNeedsTwoRows(available: androidx.compose.ui.unit.Dp, fontScale: Float): Boolean =
+    available < 600.dp || (available < 680.dp && fontScale > 1.1f)
 
 /**
  * Floating lasso selection toolbar (Phase 4 / Decision D3 P1 Option B):
@@ -304,6 +319,8 @@ internal fun LassoSelectionBar(
     onCopy: () -> Unit,
     /** Shares the selection as a PNG with a transparent background (Dec 2026). Null: no button. */
     onShare: (() -> Unit)? = null,
+    /** Saves the selection as a doodle: a transparent PNG in DoodleFolio/Doodles (Dec 2026). Null: no button. */
+    onSaveDoodle: (() -> Unit)? = null,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
     onRead: () -> Unit,
@@ -343,6 +360,16 @@ internal fun LassoSelectionBar(
                     contentDescription = "Share",
                     isSelected = false,
                     onSelect = onShare,
+                    modifier = Modifier.size(buttonSize),
+                    iconSize = iconSize
+                )
+            }
+            if (onSaveDoodle != null) {
+                ToolbarButton(
+                    vectorIcon = FeatherIcons.Download,
+                    contentDescription = "Save Doodle",
+                    isSelected = false,
+                    onSelect = onSaveDoodle,
                     modifier = Modifier.size(buttonSize),
                     iconSize = iconSize
                 )

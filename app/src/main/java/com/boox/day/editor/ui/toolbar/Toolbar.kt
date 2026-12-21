@@ -1232,6 +1232,7 @@ fun SharedToolbar(
                     DrawingToolsButton(
                         currentPen = activeState.pen,
                         currentColor = currentPenSetting?.color ?: android.graphics.Color.BLACK,
+                        colorOf = { pen -> activeState.penSettings[pen.penName]?.color ?: android.graphics.Color.BLACK },
                         currentMode = activeState.mode,
                         onPenSelect = { pen, fromMenu ->
                             handleChangePen(pen, fromMenu) { activeButton = it }

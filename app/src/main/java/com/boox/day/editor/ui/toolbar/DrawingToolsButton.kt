@@ -35,6 +35,8 @@ import androidx.compose.ui.window.PopupProperties
 import com.boox.day.editor.state.Mode
 import com.boox.day.R
 import com.boox.day.data.datastore.BUTTON_SIZE
+import com.boox.day.editor.tools.DrawingTools
+import com.boox.day.editor.tools.ToolShape
 import com.boox.day.editor.utils.Pen
 import com.boox.day.ui.convertDpToPixel
 import com.boox.day.ui.noRippleClickable
@@ -48,13 +50,15 @@ import com.boox.day.ui.theme.EInkTheme
  *
  * Behavior (matches EraserToolsButton):
  * - 1st tap (not in Draw mode): Activates Draw mode with current pen, highlights button
- * - 1st tap (already in Draw mode): Opens dropdown menu, highlights button
+ * - 1st tap (already in Draw mode): Opens the tool tray (DrawingToolTray), highlights button
  * - 2nd tap (menu open): Closes menu
  */
 @Composable
 fun DrawingToolsButton(
     currentPen: Pen,
     currentColor: Int,
+    /** The colour each tool writes with now, for the tool tray */
+    colorOf: (Pen) -> Int = { currentColor },
     currentMode: Mode,
     onPenSelect: (pen: Pen, fromMenu: Boolean) -> Unit,
     onActivate: () -> Unit = {},  // Called on every tap to highlight button
@@ -77,14 +81,7 @@ fun DrawingToolsButton(
 
     Box(modifier = modifier) {
         ToolbarButton(
-            iconId = when (currentPen) {
-                Pen.BALLPEN, Pen.REDBALLPEN, Pen.GREENBALLPEN, Pen.BLUEBALLPEN -> R.drawable.stylus_pen_40px
-                Pen.FOUNTAIN -> R.drawable.stylus_fountain_pen_40px
-                Pen.MARKER -> R.drawable.stylus_highlighter_40px
-                Pen.HIGHLIGHTER -> R.drawable.stylus_highlighter_flat_40px
-                Pen.PENCIL -> R.drawable.stylus_pencil_40px
-                Pen.BRUSH -> R.drawable.stylus_brush_40px
-            },
+            iconId = toolbarIconFor(DrawingTools.forPen(currentPen).shape),
             isSelected = isActive,
             penColor = Color(currentColor),
             onSelect = {
@@ -108,129 +105,26 @@ fun DrawingToolsButton(
                 properties = PopupProperties(focusable = true),
                 alignment = Alignment.TopStart
             ) {
-                Column(
-                    modifier = Modifier
-                        .background(EInkTheme.PopupMenu.background)
-                        .border(EInkTheme.PopupMenu.borderWidth, EInkTheme.PopupMenu.borderColor)
-                        .width(EInkTheme.PopupMenu.width)
-                ) {
-                    // Ballpen (standard)
-                    DrawingToolMenuItem(
-                        icon = R.drawable.stylus_pen_40px,
-                        label = "Pen",
-                        selected = currentPen == Pen.BALLPEN || currentPen == Pen.REDBALLPEN ||
-                                   currentPen == Pen.GREENBALLPEN || currentPen == Pen.BLUEBALLPEN,
-                        onClick = {
-                            pickedPen = Pen.BALLPEN
-                            showMenu = false
-                        }
-                    )
-
-                    // Fountain Pen
-                    DrawingToolMenuItem(
-                        icon = R.drawable.stylus_fountain_pen_40px,
-                        label = "Fountain Pen",
-                        selected = currentPen == Pen.FOUNTAIN,
-                        onClick = {
-                            pickedPen = Pen.FOUNTAIN
-                            showMenu = false
-                        }
-                    )
-
-                    // Marker
-                    DrawingToolMenuItem(
-                        icon = R.drawable.stylus_highlighter_40px,
-                        label = "Marker",
-                        selected = currentPen == Pen.MARKER,
-                        onClick = {
-                            pickedPen = Pen.MARKER
-                            showMenu = false
-                        }
-                    )
-
-                    // Highlighter (Dec 2026): overlaps keep one shade
-                    DrawingToolMenuItem(
-                        icon = R.drawable.stylus_highlighter_flat_40px,
-                        label = "Highlighter",
-                        selected = currentPen == Pen.HIGHLIGHTER,
-                        onClick = {
-                            pickedPen = Pen.HIGHLIGHTER
-                            showMenu = false
-                        }
-                    )
-
-                    // Pencil
-                    DrawingToolMenuItem(
-                        icon = R.drawable.stylus_pencil_40px,
-                        label = "Pencil",
-                        selected = currentPen == Pen.PENCIL,
-                        onClick = {
-                            pickedPen = Pen.PENCIL
-                            showMenu = false
-                        }
-                    )
-
-                    // Brush
-                    DrawingToolMenuItem(
-                        icon = R.drawable.stylus_brush_40px,
-                        label = "Brush",
-                        selected = currentPen == Pen.BRUSH,
-                        onClick = {
-                            pickedPen = Pen.BRUSH
-                            showMenu = false
-                        }
-                    )
-                }
+                // The tool tray (Dec 2026): every tool drawn as itself; a pick applies once the popup has gone
+                DrawingToolTray(
+                    selected = currentPen,
+                    colorOf = colorOf,
+                    onPick = { pen ->
+                        pickedPen = pen
+                        showMenu = false
+                    }
+                )
             }
         }
     }
 }
 
-@Composable
-private fun DrawingToolMenuItem(
-    icon: Int,
-    label: String,
-    selected: Boolean,
-    enabled: Boolean = true,
-    onClick: () -> Unit
-) {
-    // E-Ink: Selected = inverted colors (black bg, white content)
-    val backgroundColor = if (selected) EInkTheme.MenuItem.selectedBackground else EInkTheme.PopupMenu.background
-    val contentColor = when {
-        selected -> EInkTheme.MenuItem.selectedTextColor
-        enabled -> EInkTheme.MenuItem.textColor
-        else -> EInkTheme.MenuItem.textColorDisabled
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(EInkTheme.MenuItem.height)
-            .then(if (enabled) Modifier.noRippleClickable { onClick() } else Modifier)
-            .background(backgroundColor)
-            .padding(horizontal = EInkTheme.MenuItem.horizontalPadding),
-        horizontalArrangement = Arrangement.spacedBy(EInkTheme.MenuItem.iconTextSpacing),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            painter = painterResource(id = icon),
-            contentDescription = label,
-            modifier = Modifier.size(EInkTheme.MenuItem.iconSize),
-            tint = contentColor
-        )
-        Text(
-            text = label,
-            fontSize = EInkTheme.MenuItem.fontSize,
-            modifier = Modifier.weight(1f),
-            color = contentColor
-        )
-        if (selected) {
-            Icon(
-                imageVector = Icons.Default.Check,
-                contentDescription = "Selected",
-                tint = contentColor,
-                modifier = Modifier.size(EInkTheme.Global.iconSizeSmall)
-            )
-        }
-    }
+/** The toolbar's own icon for each tool: a line icon, like the rest of the toolbar. */
+internal fun toolbarIconFor(shape: ToolShape): Int = when (shape) {
+    ToolShape.PEN -> R.drawable.stylus_pen_40px
+    ToolShape.FOUNTAIN_PEN -> R.drawable.stylus_fountain_pen_40px
+    ToolShape.MARKER -> R.drawable.stylus_highlighter_40px
+    ToolShape.HIGHLIGHTER -> R.drawable.stylus_highlighter_flat_40px
+    ToolShape.PENCIL -> R.drawable.stylus_pencil_40px
+    ToolShape.BRUSH -> R.drawable.stylus_brush_40px
 }

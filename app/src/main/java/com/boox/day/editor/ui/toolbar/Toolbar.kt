@@ -1244,6 +1244,46 @@ fun SharedToolbar(
                     )
                 }
 
+                // Favourite colours (Dec 2026, colour picker redesign stage 3), off BOOX in place of the
+                // pen size & colour indicator: a tap gives the tool in hand that colour (its opacity and
+                // width kept; strokes already drawn keep theirs). The colour wheel opens the pen size &
+                // colour menu, until the full colour picker comes.
+                val colorTools: @Composable (ColorTools) -> Unit = colorTools@{ shape ->
+                    val setting = currentPenSetting ?: return@colorTools
+                    var isStrokeMenuOpen by remember { mutableStateOf(false) }
+                    val pickColor: (Int) -> Unit = { argb ->
+                        onChangeStrokeSetting(activeState.pen.penName, setting.copy(color = argb))
+                    }
+                    val openMenu: () -> Unit = {
+                        activeState.isDrawing = false
+                        isStrokeMenuOpen = true
+                    }
+                    Box {
+                        if (shape == ColorTools.SWATCH_ROW) {
+                            ColorSwatchRow(currentColor = setting.color, onPick = pickColor, onMoreColors = openMenu)
+                        } else {
+                            ColorSwatchButton(
+                                currentColor = setting.color,
+                                onPick = pickColor,
+                                onMoreColors = openMenu,
+                                onOpenChange = { activeState.isDrawing = !it }
+                            )
+                        }
+                        if (isStrokeMenuOpen) {
+                            StrokeMenu(
+                                value = setting,
+                                onChange = { onChangeStrokeSetting(activeState.pen.penName, it) },
+                                onClose = {
+                                    isStrokeMenuOpen = false
+                                    activeState.isDrawing = true
+                                },
+                                sizeOptions = if (activeState.pen.isWideMarker) SIZES_MARKER_DEFAULT else SIZES_STROKES_DEFAULT,
+                                colorOptions = STROKE_MENU_COLORS
+                            )
+                        }
+                    }
+                }
+
                 val toolSettingsIndicator: @Composable () -> Unit = toolSettingsIndicator@{
                     // 2. Tool Settings Indicator (pen name, color dot, size)
                     // Clicking opens StrokeMenu for the current pen
@@ -1306,12 +1346,23 @@ fun SharedToolbar(
                 }
 
                 val regularBarWidth = with(LocalDensity.current) { context.resources.displayMetrics.widthPixels.toDp() }
+                // Favourite colours off BOOX (Dec 2026); BOOX keeps the pen size & colour indicator
+                val showFavouriteColors = !com.boox.day.booxnotes.BooxNotesAccess.onThisTablet
+                val regularColors: ColorTools? = if (isCompactToolbar || !showFavouriteColors) null else {
+                    regularColorTools(
+                        barWidth = regularBarWidth,
+                        hasPageNav = activeState.dayDate != null,
+                        booxNotes = com.boox.day.booxnotes.BooxNotesAccess.onThisTablet
+                    )
+                }
                 // Regular bar (Oct 2026): the tools that don't fit beside page navigation and "…" go into "…"
                 val barOverflow: Set<BarTool> = if (isCompactToolbar) emptySet() else {
                     regularToolbarOverflow(
                         barWidth = regularBarWidth,
                         isMemos = currentTab == EditorTab.Memos,
-                        hasPageNav = activeState.dayDate != null
+                        hasPageNav = activeState.dayDate != null,
+                        colorTools = regularColors ?: ColorTools.INDICATOR,
+                        booxNotes = com.boox.day.booxnotes.BooxNotesAccess.onThisTablet
                     )
                 }
                 // Quick Add - opens TypeTaskDialog for next empty row (or creates new page)
@@ -1880,7 +1931,8 @@ fun SharedToolbar(
                     compactToolbarFit(
                         barWidth = barWidth,
                         hasPageNav = hasPageNav,
-                        hasPenSettings = currentPenSetting != null
+                        hasPenSettings = currentPenSetting != null,
+                        swatches = showFavouriteColors
                     )
                 } else {
                     CompactToolbarFit.ALL
@@ -2133,7 +2185,10 @@ fun SharedToolbar(
                     // Same early exit as before when the current pen has no settings
                     if (currentPenSetting == null) return
                     ToolbarGap(toolGap)
-                    toolSettingsIndicator()
+                    if (regularColors != null) colorTools(regularColors) else toolSettingsIndicator()
+                } else if (compactFit.colors != null) {
+                    ToolbarGap(toolGap)
+                    colorTools(compactFit.colors)
                 } else if (compactFit.penSettings && currentPenSetting != null) {
                     ToolbarGap(toolGap)
                     toolSettingsIndicator()
@@ -2536,8 +2591,19 @@ private fun toolbarMenuTools(
 /** Gap between neighbouring controls on the compact bar, so a finger tap never lands on two. */
 private val COMPACT_TOOL_GAP = 8.dp
 
+/**
+ * What the bar shows for the pen's colour (Dec 2026, colour picker redesign stage 3). BOOX keeps the
+ * pen size & colour indicator; other tablets get the favourite colours: the whole row where it fits,
+ * else one colour button that opens it. [width]: on the bar, its gap not included.
+ */
+internal enum class ColorTools(val width: Dp) {
+    INDICATOR(70.dp),
+    SWATCH_ROW(colorSwatchRowWidth()),
+    SWATCH_BUTTON(EInkTheme.Toolbar.buttonSizeMedium)
+}
+
 /** Which optional tools the compact toolbar shows on the bar (Oct 2026, layout B); the rest go to the toolbar menu (≡). */
-private data class CompactToolbarFit(
+internal data class CompactToolbarFit(
     /** Lasso (Memos) / quick add (Tasks) */
     val first: Boolean,
     /** Boox Notes (Memos) / task actions (Tasks) */
@@ -2545,7 +2611,9 @@ private data class CompactToolbarFit(
     /** Pen size & color */
     val penSettings: Boolean,
     /** Full screen switch (Oct 2026) */
-    val fullScreen: Boolean
+    val fullScreen: Boolean,
+    /** Favourite colours, off BOOX (Dec 2026); null on BOOX */
+    val colors: ColorTools? = null
 ) {
     companion object {
         val ALL = CompactToolbarFit(first = true, second = true, penSettings = true, fullScreen = true)
@@ -2558,9 +2626,13 @@ private data class CompactToolbarFit(
  * color, then Boox Notes / task actions, then lasso / quick add — each one that still fits takes its place, so
  * a gap left by a wide tool is used by a narrower one. The rest go to the toolbar menu (≡); on the Go 6
  * (572 dp, with page navigation) none fit, so full screen is in the menu there.
+ * [swatches] (off BOOX, Dec 2026): the favourite colours come first, as a row where it fits, else as one
+ * button; they replace the pen size & color indicator, which is then in ≡ (and behind the colour wheel).
  * The widths are those of the composables in [Toolbar] — keep them in step when sizes change.
  */
-private fun compactToolbarFit(barWidth: Dp, hasPageNav: Boolean, hasPenSettings: Boolean): CompactToolbarFit {
+internal fun compactToolbarFit(
+    barWidth: Dp, hasPageNav: Boolean, hasPenSettings: Boolean, swatches: Boolean = false
+): CompactToolbarFit {
     val t = EInkTheme.Toolbar
     val gap = COMPACT_TOOL_GAP
     // Each control after the tabs follows a gap of at least COMPACT_TOOL_GAP (ToolbarGap)
@@ -2569,17 +2641,25 @@ private fun compactToolbarFit(barWidth: Dp, hasPageNav: Boolean, hasPenSettings:
         (if (hasPageNav) gap + EInkTheme.Global.touchTarget * 2 + 32.dp else 0.dp) +  // page navigation (label 32dp)
         gap + t.buttonSizeLarge + gap + t.buttonSizeLarge + gap + t.buttonSizeLarge   // undo, redo, menu ≡ (48dp)
     var spare = barWidth - fixed
+    val colors = if (swatches && hasPenSettings) {
+        when {
+            gap + ColorTools.SWATCH_ROW.width <= spare -> ColorTools.SWATCH_ROW
+            gap + ColorTools.SWATCH_BUTTON.width <= spare -> ColorTools.SWATCH_BUTTON
+            else -> null  // the pen size & colour page in ≡ instead
+        }
+    } else null
+    if (colors != null) spare -= gap + colors.width
     val fullScreenWidth = gap + t.buttonSizeMedium
     val fullScreen = fullScreenWidth <= spare
     if (fullScreen) spare -= fullScreenWidth
     val penSettingsWidth = gap + 70.dp  // pen settings indicator
-    val penSettings = hasPenSettings && penSettingsWidth <= spare
+    val penSettings = colors == null && hasPenSettings && penSettingsWidth <= spare
     if (penSettings) spare -= penSettingsWidth
     val toolWidth = gap + t.buttonSizeMedium
     val second = toolWidth <= spare
     if (second) spare -= toolWidth
     val first = toolWidth <= spare
-    return CompactToolbarFit(first = first, second = second, penSettings = penSettings, fullScreen = fullScreen)
+    return CompactToolbarFit(first = first, second = second, penSettings = penSettings, fullScreen = fullScreen, colors = colors)
 }
 
 /** The optional tools of the regular toolbar, which go into the toolbar menu (≡) when the bar is too narrow (Oct 2026). */
@@ -2599,18 +2679,43 @@ internal enum class BarTool { Lasso, Insert, Ai, MeetingNotes, TaskActions, Quic
 internal fun regularNavChevronWidth(barWidth: Dp): Dp =
     if (barWidth >= 801.dp) EInkTheme.Global.touchTarget else EInkTheme.Toolbar.navChevronWidth
 
-internal fun regularToolbarOverflow(barWidth: Dp, isMemos: Boolean, hasPageNav: Boolean): Set<BarTool> {
+internal fun regularToolbarOverflow(
+    barWidth: Dp, isMemos: Boolean, hasPageNav: Boolean,
+    colorTools: ColorTools = ColorTools.INDICATOR, booxNotes: Boolean = true
+): Set<BarTool> = regularOverflowFor(regularFixedWidth(barWidth, isMemos, hasPageNav, colorTools, booxNotes), barWidth, isMemos)
+
+/**
+ * The colour control of the regular bar off BOOX (Dec 2026): the favourite colours as a row where it puts
+ * no other tool into ≡ on either tab, else as one button that opens the row, so Memos and Tasks show the
+ * same control. A 10-inch tablet: the row in landscape (1280 dp), the button in portrait (800 dp).
+ */
+internal fun regularColorTools(barWidth: Dp, hasPageNav: Boolean, booxNotes: Boolean): ColorTools {
+    val rowCostsNothing = listOf(true, false).all { memos ->
+        regularToolbarOverflow(barWidth, memos, hasPageNav, ColorTools.SWATCH_ROW, booxNotes) ==
+            regularToolbarOverflow(barWidth, memos, hasPageNav, ColorTools.SWATCH_BUTTON, booxNotes) &&
+            regularFixedWidth(barWidth, memos, hasPageNav, ColorTools.SWATCH_ROW, booxNotes) <= barWidth
+    }
+    return if (rowCostsNothing) ColorTools.SWATCH_ROW else ColorTools.SWATCH_BUTTON
+}
+
+/** The regular bar's controls that always stay: [colorTools] the pen size indicator or colours, [booxNotes] its B. */
+private fun regularFixedWidth(barWidth: Dp, isMemos: Boolean, hasPageNav: Boolean, colorTools: ColorTools, booxNotes: Boolean): Dp {
     val t = EInkTheme.Toolbar
     val navChevron = regularNavChevronWidth(barWidth)
     // Each control after the tabs follows a gap of at least REGULAR_TOOL_GAP (ToolbarGap)
     val gap = REGULAR_TOOL_GAP
-    val fixed = 2.dp + t.tabTotalWidth +                                             // padding, tabs
-        gap + t.buttonSizeLarge + gap + 70.dp + gap + t.buttonSizeMedium +           // pen, pen size, eraser
-        gap + t.buttonSizeMedium +                                                   // Boox Notes
+    return 2.dp + t.tabTotalWidth +                                                  // padding, tabs
+        gap + t.buttonSizeLarge + gap + colorTools.width + gap + t.buttonSizeMedium + // pen, pen size or colours, eraser
+        (if (booxNotes) gap + t.buttonSizeMedium else 0.dp) +                         // Boox Notes (BOOX only)
         gap + t.buttonSizeLarge + gap + t.buttonSizeLarge +                          // undo, redo
         (if (hasPageNav) gap + navChevron * 2 + 32.dp else 0.dp) +                   // page navigation (label 32dp)
         (if (isMemos) gap + t.buttonSizeMedium else 0.dp) +                          // full screen (Memos)
         gap + t.buttonSizeLarge + regularMenuEndSpace(barWidth)                     // ≡ and the space after it
+}
+
+private fun regularOverflowFor(fixed: Dp, barWidth: Dp, isMemos: Boolean): Set<BarTool> {
+    val t = EInkTheme.Toolbar
+    val gap = REGULAR_TOOL_GAP
     val leaveFirst = if (isMemos) {
         listOf(BarTool.MeetingNotes, BarTool.Insert, BarTool.Ai, BarTool.Lasso)
     } else {

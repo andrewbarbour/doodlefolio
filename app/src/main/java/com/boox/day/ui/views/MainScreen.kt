@@ -398,6 +398,8 @@ fun MainScreen(
 
     // State for selected date - starts with today, survives Activity recreation (H10)
     var selectedDate by rememberSaveable { mutableStateOf(today) }
+    // Day | Week | Month in the calendar area (Dec 2026), kept between starts
+    var calendarSpan by remember { mutableStateOf(com.boox.day.ui.calendar.CalendarSpan.remembered(context)) }
 
     // Palma 3: while the full-screen Month + Agenda overlay is open, keep the hidden canvas on its
     // prior date so browsing dates/months in Agenda runs zero background page loads or EPD cycles.
@@ -2094,7 +2096,7 @@ fun MainScreen(
                             .weight(1f - EInkTheme.EventsPanel.widthFraction)
                             .fillMaxHeight()
                     ) {
-                        // Selected day: big date and the marks of that day
+                        // Selected day: big date, the marks of that day and the Day | Week | Month switch
                         SelectedDayHeader(
                             selectedDate = selectedDate,
                             datesWithBooxNotes = datesWithBooxNotes,
@@ -2102,9 +2104,60 @@ fun MainScreen(
                             datesWithTasks = datesWithTasks,
                             tabManager = tabManager,
                             memosPageId = if (isMemosPageLoading) null else currentPageId,
-                            tasksPageId = if (isTasksPageLoading) null else currentTaskPageId
+                            tasksPageId = if (isTasksPageLoading) null else currentTaskPageId,
+                            span = calendarSpan,
+                            onSpan = { span ->
+                                calendarSpan = span
+                                com.boox.day.ui.calendar.CalendarSpan.remember(context, span)
+                            }
                         )
 
+                        // A tap on a day, in any view: select it (and close the expanded events grid)
+                        val pickDate: (String) -> Unit = { date ->
+                            if (isEventsExpanded && !isEventsPinned) {
+                                isEventsExpanded = false
+                            }
+                            if (date != selectedDate) {
+                                selectedDate = date
+                            }
+                        }
+                        // ‹ › in the Day and Week views: move the selected day, and the month with it
+                        val stepDays: (Long) -> Unit = { days ->
+                            val next = runCatching { java.time.LocalDate.parse(selectedDate).plusDays(days) }.getOrNull()
+                            if (next != null) {
+                                DrawCanvas.flushUIUpdates()
+                                pickDate(next.toString())
+                                if (next.year != currentYear || next.monthValue - 1 != currentMonth) {
+                                    showMonthAndSync(next.year, next.monthValue - 1)
+                                }
+                            }
+                        }
+                        val use24Hour = GlobalAppSettings.current.timeFormat == com.boox.day.data.datastore.AppSettings.TimeFormat.TwentyFourHour
+                        val spanRefresh = Triple(datesWithEvents, eventsPanelEventsCount, noteLinkRefreshTrigger)
+
+                        if (calendarSpan == com.boox.day.ui.calendar.CalendarSpan.Week) {
+                            com.boox.day.ui.calendar.WeekSpanView(
+                                selectedDate = selectedDate,
+                                today = today,
+                                firstDay = firstDayOfWeek,
+                                use24Hour = use24Hour,
+                                refreshKey = spanRefresh,
+                                eventsFor = eventsViewModel::shownEventsForDay,
+                                onDateSelected = pickDate,
+                                onStep = { stepDays(7L * it) },
+                                onOpenWeekPage = { com.boox.day.week.WeekUi.open(selectedDate) },
+                                modifier = Modifier.fillMaxWidth().weight(1f)
+                            )
+                        } else if (calendarSpan == com.boox.day.ui.calendar.CalendarSpan.Day) {
+                            com.boox.day.ui.calendar.DaySpanView(
+                                selectedDate = selectedDate,
+                                use24Hour = use24Hour,
+                                refreshKey = spanRefresh,
+                                eventsFor = eventsViewModel::shownEventsForDay,
+                                onStep = { stepDays(it.toLong()) },
+                                modifier = Modifier.fillMaxWidth().weight(1f)
+                            )
+                        } else {
                         // Weekdays header with tab indicator
                         DayOfWeekHeader(
                             selectedDate = selectedDate,
@@ -2144,6 +2197,7 @@ fun MainScreen(
                                 .fillMaxWidth()
                                 .weight(1f)
                         )
+                        }  // Month view
                     }
 
                     // Right column (40%): Events header + Events grid in ONE bordered container
@@ -6540,7 +6594,9 @@ private fun SelectedDayHeader(
     datesWithTasks: Set<String>,
     tabManager: EditorTabManager,
     memosPageId: String?,
-    tasksPageId: String?
+    tasksPageId: String?,
+    span: com.boox.day.ui.calendar.CalendarSpan? = null,
+    onSpan: ((com.boox.day.ui.calendar.CalendarSpan) -> Unit)? = null
 ) {
     DayHeader(
         selectedDate = selectedDate,
@@ -6557,7 +6613,9 @@ private fun SelectedDayHeader(
             DrawCanvas.toolbarInteraction.tryEmit(Unit)  // Close expanded events panel (like the toolbar tab)
             tabManager.switchToTasks(selectedDate, tasksPageId)
         },
-        onWeekClick = { com.boox.day.week.WeekUi.open(selectedDate) }
+        onWeekClick = { com.boox.day.week.WeekUi.open(selectedDate) },
+        span = span,
+        onSpan = onSpan
     )
 }
 

@@ -2,6 +2,7 @@
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -61,25 +62,24 @@ fun ToolbarButton(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     // Disabled/muted: no selection, solid grayed-out ink (never Modifier.alpha on E-Ink)
-    // Unselected: transparent background, icon tinted with penColor (or black)
-    // Pressed/Selected: filled background with penColor (or black), white icon (inverted selection)
+    // A tool button ([penColor]): always filled with the tool's colour, selected or not, with a
+    // white icon on a dark colour and a dark one on a light colour (owner, Dec 2026)
+    // Other buttons: transparent, black icon; pressed/selected inverts (black fill, white icon)
+    val toolColor = penColor?.compositeOver(Color.White)?.toArgb()
     val bgColor = when {
         !enabled || muted -> EInkTheme.Toolbar.buttonBackground
-        isPressed || isSelected -> (penColor ?: EInkTheme.Selection.background)
+        penColor != null -> penColor
+        isPressed || isSelected -> EInkTheme.Selection.background
         else -> EInkTheme.Toolbar.buttonBackground
     }
     val tint = when {
         !enabled || muted -> EInkTheme.Disabled.foreground
-        // On the tool's own colour: white or dark, whichever stands out more (Dec 2026)
-        (isPressed || isSelected) && penColor != null ->
-            Color(com.boox.day.editor.tools.InkColors.iconOn(penColor.compositeOver(Color.White).toArgb()))
+        toolColor != null -> Color(com.boox.day.editor.tools.InkColors.iconOn(toolColor))
         isPressed || isSelected -> EInkTheme.Selection.foreground
-        // A colour too light for the white bar (yellow, white) shows as dark ink instead
-        penColor != null && com.boox.day.editor.tools.InkColors.isLight(penColor.compositeOver(Color.White).toArgb()) ->
-            Color(com.boox.day.editor.tools.InkColors.ICON_DARK)
-        penColor != null -> penColor
         else -> EInkTheme.Toolbar.iconColor
     }
+    // A light colour (white, pale yellow) gets a grey edge so the square shows on the white bar
+    val edge = toolColor != null && enabled && !muted && com.boox.day.editor.tools.InkColors.isLight(toolColor)
 
     // If this button is configured with a special placeholder text and no icon,
     // use the standard undo icon so mini toolbars can share the same visual
@@ -100,7 +100,8 @@ fun ToolbarButton(
             ) { onSelect() }
             .background(
                 color = bgColor, shape = RoundedCornerShape(EInkTheme.ModernDialog.PrimaryButton.cornerRadius)
-            ),
+            )
+            .then(if (edge) Modifier.border(1.dp, Color(0xFF9E9E9E), RoundedCornerShape(EInkTheme.ModernDialog.PrimaryButton.cornerRadius)) else Modifier),
         contentAlignment = Alignment.Center
     ) {
         Box(

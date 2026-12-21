@@ -1428,7 +1428,8 @@ fun SharedToolbar(
                         )
                 }
 
-                val regularBarWidth = with(LocalDensity.current) { context.resources.displayMetrics.widthPixels.toDp() }
+                // The window width, updated when the tablet is turned (Dec 2026, landscape)
+                val regularBarWidth = with(LocalDensity.current) { rotatedScreenWidthPx().toDp() }
                 // Favourite colours off BOOX (Dec 2026); BOOX keeps the pen size & colour indicator
                 val showInkColors = !com.boox.day.booxnotes.BooxNotesAccess.onThisTablet
                 val regularColors: ColorTools? = if (isCompactToolbar || !showInkColors) null else {
@@ -2010,7 +2011,7 @@ fun SharedToolbar(
                 val hasPageNav = activeState.dayDate != null
                 val toolbarHostView = LocalView.current  // the screen, for the toolbar menu's height
                 val compactFit = if (isCompactToolbar && !isPalmaToolbar) {
-                    val barWidth = with(LocalDensity.current) { context.resources.displayMetrics.widthPixels.toDp() }
+                    val barWidth = with(LocalDensity.current) { rotatedScreenWidthPx().toDp() }  // updated on rotation
                     compactToolbarFit(
                         barWidth = barWidth,
                         hasPageNav = hasPageNav,
@@ -2814,4 +2815,26 @@ private fun regularOverflowFor(fixed: Dp, barWidth: Dp, isMemos: Boolean): Set<B
         width -= toolWidth
     }
     return overflow
+}
+
+/**
+ * The window width in pixels now, read again when the tablet is turned (Dec 2026, landscape).
+ * LocalConfiguration makes this run again on each rotation; the width comes from the window manager,
+ * because the app's own density override (AppDensity) can leave the configuration's width at the
+ * old orientation's.
+ */
+@Composable
+internal fun rotatedScreenWidthPx(): Float {
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    config.orientation  // read so this runs again on each rotation
+    return run {
+        val wm = context.getSystemService(android.view.WindowManager::class.java)
+        if (android.os.Build.VERSION.SDK_INT >= 30 && wm != null) wm.currentWindowMetrics.bounds.width().toFloat()
+        else {
+            val size = android.graphics.Point()
+            @Suppress("DEPRECATION") wm?.defaultDisplay?.getRealSize(size)
+            size.x.toFloat().takeIf { it > 0f } ?: context.resources.displayMetrics.widthPixels.toFloat()
+        }
+    }
 }

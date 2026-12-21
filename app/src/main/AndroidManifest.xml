@@ -74,7 +74,7 @@
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize"
-            android:screenOrientation="portrait"
+            android:screenOrientation="fullUser"
             android:exported="true"
             android:theme="@style/Theme.Inka"
             android:hardwareAccelerated="true">
@@ -99,7 +99,7 @@
         <activity
             android:name=".ShareReceiverActivity"
             android:configChanges="orientation|screenSize"
-            android:screenOrientation="portrait"
+            android:screenOrientation="fullUser"
             android:exported="true"
             android:noHistory="true"
             android:excludeFromRecents="true"
@@ -118,7 +118,7 @@
         <activity
             android:name=".OpenRouterConnectActivity"
             android:configChanges="orientation|screenSize"
-            android:screenOrientation="portrait"
+            android:screenOrientation="fullUser"
             android:exported="true"
             android:noHistory="true"
             android:excludeFromRecents="true"

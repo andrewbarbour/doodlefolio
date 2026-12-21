@@ -108,7 +108,9 @@ fun ColorSwatchButton(
 }
 
 @Composable
-private fun Swatch(color: NamedColor, selected: Boolean, target: Dp, onClick: () -> Unit) {
+internal fun Swatch(
+    color: NamedColor, selected: Boolean, target: Dp, diameter: Dp = SWATCH_DIAMETER, onClick: () -> Unit
+) {
     Box(
         Modifier
             .size(target)
@@ -120,7 +122,7 @@ private fun Swatch(color: NamedColor, selected: Boolean, target: Dp, onClick: ()
             .noRippleClickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(Modifier.size(target)) { swatchCircle(color.argb, ring = selected) }
+        Canvas(Modifier.size(target)) { swatchCircle(color.argb, ring = selected, diameter = diameter) }
     }
 }
 
@@ -151,8 +153,8 @@ private fun MoreColors(currentColor: Int, custom: Boolean, target: Dp, onClick: 
 }
 
 /** A round swatch at the centre: the colour, an outline when light, a ring when [ring]. */
-private fun DrawScope.swatchCircle(argb: Int, ring: Boolean) {
-    val r = SWATCH_DIAMETER.toPx() / 2
+internal fun DrawScope.swatchCircle(argb: Int, ring: Boolean, diameter: Dp = SWATCH_DIAMETER) {
+    val r = diameter.toPx() / 2
     if (ring) drawCircle(RING, r + RING_GAP.toPx(), style = Stroke(RING_WIDTH.toPx()))
     drawCircle(Color(argb).copy(alpha = 1f), r)
     if (FavouriteColors.isLight(argb)) drawCircle(OUTLINE, r, style = Stroke(1.dp.toPx()))

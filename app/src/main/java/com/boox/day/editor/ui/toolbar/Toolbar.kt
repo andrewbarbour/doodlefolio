@@ -1246,27 +1246,48 @@ fun SharedToolbar(
 
                 // Favourite colours (Dec 2026, colour picker redesign stage 3), off BOOX in place of the
                 // pen size & colour indicator: a tap gives the tool in hand that colour (its opacity and
-                // width kept; strokes already drawn keep theirs). The colour wheel opens the pen size &
-                // colour menu, until the full colour picker comes.
+                // width kept; strokes already drawn keep theirs). The colour wheel opens the colour picker
+                // (stage 4), whose "Pen width…" opens the pen size & colour menu.
+                // While the picker is open it counts as a toolbar dropdown, so the page takes no ink.
                 val colorTools: @Composable (ColorTools) -> Unit = colorTools@{ shape ->
                     val setting = currentPenSetting ?: return@colorTools
                     var isStrokeMenuOpen by remember { mutableStateOf(false) }
+                    var isPickerOpen by remember { mutableStateOf(false) }
                     val pickColor: (Int) -> Unit = { argb ->
                         onChangeStrokeSetting(activeState.pen.penName, setting.copy(color = argb))
                     }
-                    val openMenu: () -> Unit = {
+                    val openPicker: () -> Unit = {
                         activeState.isDrawing = false
-                        isStrokeMenuOpen = true
+                        activeToolDropdown = "colorPicker"
+                        isPickerOpen = true
+                    }
+                    val closePicker: () -> Unit = {
+                        isPickerOpen = false
+                        if (activeToolDropdown == "colorPicker") activeToolDropdown = null
+                        activeState.isDrawing = true
                     }
                     Box {
                         if (shape == ColorTools.SWATCH_ROW) {
-                            ColorSwatchRow(currentColor = setting.color, onPick = pickColor, onMoreColors = openMenu)
+                            ColorSwatchRow(currentColor = setting.color, onPick = pickColor, onMoreColors = openPicker)
                         } else {
                             ColorSwatchButton(
                                 currentColor = setting.color,
                                 onPick = pickColor,
-                                onMoreColors = openMenu,
+                                onMoreColors = openPicker,
                                 onOpenChange = { activeState.isDrawing = !it }
+                            )
+                        }
+                        if (isPickerOpen) {
+                            ColorPickerPopup(
+                                currentColor = setting.color,
+                                toolName = com.boox.day.editor.tools.DrawingTools.forPen(activeState.pen).label,
+                                onPick = pickColor,
+                                onPenWidth = {
+                                    closePicker()
+                                    activeState.isDrawing = false
+                                    isStrokeMenuOpen = true
+                                },
+                                onDismiss = closePicker
                             )
                         }
                         if (isStrokeMenuOpen) {

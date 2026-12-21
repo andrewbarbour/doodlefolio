@@ -39,7 +39,8 @@ import com.boox.day.ui.theme.EInkTheme
  * Favourite colours on the toolbar (Dec 2026, colour picker redesign stage 3): a row of round
  * swatches, one tap each, and a colour wheel after them for more colours. The tool in hand's colour
  * has a ring around it; a colour that is not a favourite rings the wheel instead, with that colour
- * in its centre. Light colours get a grey outline so they show on the white bar.
+ * in its centre. Light colours get a grey outline so they show on the white bar. The toolbar passes
+ * the chosen palette's five toolbar colours as [favourites] (owner, 20 Dec 2026).
  */
 @Composable
 fun ColorSwatchRow(
@@ -73,6 +74,7 @@ fun ColorSwatchButton(
     onMoreColors: () -> Unit,
     onOpenChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    favourites: List<NamedColor> = FavouriteColors.defaults,
 ) {
     var open by remember { mutableStateOf(false) }
     fun setOpen(value: Boolean) { open = value; onOpenChange(value) }
@@ -95,6 +97,7 @@ fun ColorSwatchButton(
             ) {
                 ColorSwatchRow(
                     currentColor = currentColor,
+                    favourites = favourites,
                     onPick = { setOpen(false); onPick(it) },
                     onMoreColors = { setOpen(false); onMoreColors() },
                     modifier = Modifier

@@ -76,6 +76,18 @@ class ColorSwatchRenderTest {
     }
 
     @Test
+    fun theRowShowsTheChosenPalettesToolbarColours() {
+        val earth = com.boox.day.editor.tools.BuiltInPalettes.EARTH_TONES
+        val terracotta = earth.toolbarColors[2].argb
+        val (bounds, image) = render("earth-tones-terracotta") {
+            ColorSwatchRow(currentColor = terracotta, onPick = {}, onMoreColors = {}, favourites = earth.toolbarColors, modifier = it)
+        }
+        assertEquals(216f, bounds.width / SCALE)
+        // The third swatch is terracotta, ringed: its centre has that colour
+        assertEquals(terracotta, image.getPixel(((2 * 36 + 18) * SCALE).toInt(), (18 * SCALE).toInt()))
+    }
+
+    @Test
     fun theFoldedButtonIsOneToolbarButton() {
         val (bounds, _) = render("button") {
             ColorSwatchButton(currentColor = FavouriteColors.RED.argb, onPick = {}, onMoreColors = {}, onOpenChange = {}, modifier = it)

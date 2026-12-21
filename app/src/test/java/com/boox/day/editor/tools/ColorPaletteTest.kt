@@ -51,6 +51,19 @@ class ColorPaletteTest {
     }
 
     @Test
+    fun eachPaletteNamesFiveOfItsOwnColoursForTheToolbar() {
+        for (palette in BuiltInPalettes.all) {
+            assertEquals(palette.id, palette.toolbar, palette.toolbarColors.map { it.name })  // every name found
+            assertEquals(palette.id, ColorPalette.TOOLBAR_COUNT, palette.toolbarColors.toSet().size)
+        }
+        // Everyday's are the favourites, so the toolbar is as before until another palette is chosen
+        assertEquals(FavouriteColors.defaults, BuiltInPalettes.EVERYDAY.toolbarColors)
+        // A palette that names none shows its first five
+        val plain = ColorPalette("plain", "Plain", colors = BuiltInPalettes.VIBRANT.colors)
+        assertEquals(BuiltInPalettes.VIBRANT.colors.take(5), plain.toolbarColors)
+    }
+
+    @Test
     fun anUnknownIdGivesEveryday() {
         for (palette in BuiltInPalettes.all) assertEquals(palette, BuiltInPalettes.byId(palette.id))
         assertEquals(BuiltInPalettes.EVERYDAY, BuiltInPalettes.byId("from_a_newer_version"))

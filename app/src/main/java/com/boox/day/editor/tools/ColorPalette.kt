@@ -4,6 +4,8 @@ package com.boox.day.editor.tools
  * A palette of colours for the colour picker (Dec 2026, colour picker redesign stage 5).
  * [id]: stable, saved as the last palette chosen; never rename one. [builtIn]: one of
  * [BuiltInPalettes], not made by the user (user palettes come later and will be false).
+ * [toolbar]: the names of the colours, from [colors], that the toolbar's quick swatches show while
+ * this palette is chosen (owner, 20 Dec 2026); empty means its first [TOOLBAR_COUNT].
  */
 data class ColorPalette(
     val id: String,
@@ -11,7 +13,17 @@ data class ColorPalette(
     val description: String? = null,
     val colors: List<NamedColor>,
     val builtIn: Boolean = true,
-)
+    val toolbar: List<String> = emptyList(),
+) {
+    /** The colours on the toolbar, in order: those [toolbar] names, else the first few. */
+    val toolbarColors: List<NamedColor>
+        get() = if (toolbar.isEmpty()) colors.take(TOOLBAR_COUNT)
+        else toolbar.mapNotNull { name -> colors.firstOrNull { it.name == name } }
+
+    companion object {
+        const val TOOLBAR_COUNT = 5
+    }
+}
 
 private fun c(name: String, argb: Long) = NamedColor(name, argb.toInt())
 
@@ -25,6 +37,7 @@ object BuiltInPalettes {
         id = "everyday",
         name = "Everyday",
         description = "Standard writing colours",
+        toolbar = listOf("Black", "Blue", "Red", "Green", "Purple"),
         colors = listOf(
             FavouriteColors.BLACK, c("Graphite", 0xFF5F6368), c("Brown", 0xFF7B4B2A),
             FavouriteColors.RED, c("Orange", 0xFFD35400), c("Pink", 0xFFC2185B),
@@ -37,6 +50,7 @@ object BuiltInPalettes {
         id = "professional",
         name = "Professional",
         description = "Understated colours for meetings and reviews",
+        toolbar = listOf("Charcoal", "Navy", "Teal", "Burgundy", "Forest"),
         colors = listOf(
             c("Charcoal", 0xFF2E3440), c("Slate", 0xFF4C566A), c("Grey", 0xFF8A8F98),
             c("Navy", 0xFF1F3A5F), c("Steel blue", 0xFF3B6E8F), c("Teal", 0xFF2F6F6A),
@@ -49,6 +63,7 @@ object BuiltInPalettes {
         id = "pastel",
         name = "Pastel",
         description = "Soft, muted colours",
+        toolbar = listOf("Rose", "Butter", "Mint", "Powder blue", "Lavender"),
         colors = listOf(
             c("Rose", 0xFFF4A6B7), c("Peach", 0xFFF8C4A4), c("Butter", 0xFFF6E3A1),
             c("Mint", 0xFFB8E2C8), c("Sage", 0xFFC5D8B0), c("Aqua", 0xFFA8DCE0),
@@ -61,6 +76,7 @@ object BuiltInPalettes {
         id = "earth_tones",
         name = "Earth Tones",
         description = "Warm, natural colours",
+        toolbar = listOf("Espresso", "Rust", "Terracotta", "Ochre", "Moss"),
         colors = listOf(
             c("Espresso", 0xFF3E2A1E), c("Walnut", 0xFF5C3D2E), c("Rust", 0xFF8B3A1E),
             c("Clay", 0xFFA0522D), c("Terracotta", 0xFFC4663F), c("Ochre", 0xFFC89B3C),
@@ -73,6 +89,7 @@ object BuiltInPalettes {
         id = "vibrant",
         name = "Vibrant",
         description = "Saturated colours for brainstorming and diagrams",
+        toolbar = listOf("Red", "Orange", "Green", "Blue", "Purple"),
         colors = listOf(
             c("Red", 0xFFE53935), c("Orange", 0xFFFB8C00), c("Amber", 0xFFFFB300),
             c("Yellow", 0xFFFDD835), c("Lime", 0xFF7CB342), c("Green", 0xFF43A047),
@@ -85,6 +102,7 @@ object BuiltInPalettes {
         id = "monochrome",
         name = "Monochrome",
         description = "Black, white and shades of grey",
+        toolbar = listOf("Black", "Charcoal", "Grey 50", "Light grey", "White"),
         colors = listOf(
             c("Black", 0xFF000000), c("Near black", 0xFF1A1A1A), c("Charcoal", 0xFF333333),
             c("Dark grey", 0xFF4D4D4D), c("Grey 60", 0xFF666666), c("Grey 50", 0xFF808080),
@@ -97,6 +115,7 @@ object BuiltInPalettes {
         id = "highlighter",
         name = "Highlighter",
         description = "Light colours for highlighting",
+        toolbar = listOf("Yellow", "Orange", "Pink", "Green", "Blue"),
         colors = listOf(
             c("Yellow", 0xFFFFEB3B), c("Lemon", 0xFFFFF176), c("Orange", 0xFFFFB74D),
             c("Peach", 0xFFFFCC80), c("Pink", 0xFFF48FB1), c("Rose", 0xFFF8BBD0),
@@ -109,6 +128,7 @@ object BuiltInPalettes {
         id = "coloured_pencil",
         name = "Coloured Pencil",
         description = "Muted, natural coloured-pencil tones",
+        toolbar = listOf("Graphite", "Vermilion", "Ochre", "Sap green", "Prussian blue"),
         colors = listOf(
             c("Graphite", 0xFF4A4A4A), c("Sepia", 0xFF704B33), c("Burnt orange", 0xFFC26A3A),
             c("Vermilion", 0xFFC2453A), c("Crimson", 0xFF9E2F43), c("Ochre", 0xFFC9A24A),

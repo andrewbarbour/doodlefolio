@@ -1253,7 +1253,8 @@ fun SharedToolbar(
                     val setting = currentPenSetting ?: return@colorTools
                     var isStrokeMenuOpen by remember { mutableStateOf(false) }
                     var isPickerOpen by remember { mutableStateOf(false) }
-                    // The palette last chosen (stage 5), kept apart from the pen settings
+                    // The palette last chosen (stage 5), kept apart from the pen settings; the quick swatches
+                    // show its five toolbar colours (owner, 20 Dec 2026), Everyday's being the favourites
                     var palette by remember { mutableStateOf(com.boox.day.data.datastore.ColorPreferencesStore.palette(context)) }
                     val pickColor: (Int) -> Unit = { argb ->
                         onChangeStrokeSetting(activeState.pen.penName, setting.copy(color = argb))
@@ -1270,13 +1271,19 @@ fun SharedToolbar(
                     }
                     Box {
                         if (shape == ColorTools.SWATCH_ROW) {
-                            ColorSwatchRow(currentColor = setting.color, onPick = pickColor, onMoreColors = openPicker)
+                            ColorSwatchRow(
+                                currentColor = setting.color,
+                                onPick = pickColor,
+                                onMoreColors = openPicker,
+                                favourites = palette.toolbarColors
+                            )
                         } else {
                             ColorSwatchButton(
                                 currentColor = setting.color,
                                 onPick = pickColor,
                                 onMoreColors = openPicker,
-                                onOpenChange = { activeState.isDrawing = !it }
+                                onOpenChange = { activeState.isDrawing = !it },
+                                favourites = palette.toolbarColors
                             )
                         }
                         if (isPickerOpen) {

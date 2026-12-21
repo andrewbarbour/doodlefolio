@@ -40,7 +40,7 @@ import com.boox.day.ui.theme.EInkTheme
  * swatches, one tap each, and a colour wheel after them for more colours. The tool in hand's colour
  * has a ring around it; a colour that is not a favourite rings the wheel instead, with that colour
  * in its centre. Light colours get a grey outline so they show on the white bar. The toolbar passes
- * the chosen palette's five toolbar colours as [favourites] (owner, 20 Dec 2026).
+ * the tool's palette, all its colours, as [favourites] (owner, 20 Dec 2026).
  */
 @Composable
 fun ColorSwatchRow(
@@ -60,8 +60,8 @@ fun ColorSwatchRow(
     }
 }
 
-/** The swatch row's width: every swatch and the wheel. */
-fun colorSwatchRowWidth(count: Int = FavouriteColors.defaults.size, target: Dp = SWATCH_TARGET): Dp = target * (count + 1)
+/** The swatch row's width on the toolbar: a palette's colours and the wheel. */
+fun colorSwatchRowWidth(count: Int = com.boox.day.editor.tools.ColorPalette.SIZE, target: Dp = SWATCH_TARGET): Dp = target * (count + 1)
 
 /**
  * The favourites folded into one button, for a bar with no room for the row: the tool's colour,

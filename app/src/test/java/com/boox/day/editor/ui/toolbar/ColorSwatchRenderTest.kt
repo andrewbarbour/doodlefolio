@@ -40,16 +40,16 @@ import java.io.File
  * picker redesign stage 3). Pictures, at 3× for a closer look, go to build/color-swatch-previews/.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "w800dp-h600dp-mdpi")
+@Config(sdk = [35], application = Application::class, qualifiers = "w1100dp-h600dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ColorSwatchRenderTest {
 
     @Test
-    fun theRowIsSixStylusSizedTargetsInOneLine() {
+    fun theRowIsAPalettesEightColoursAndTheWheelInOneLine() {
         val (bounds, _) = render("favourites-blue") {
-            ColorSwatchRow(currentColor = FavouriteColors.BLUE.argb, onPick = {}, onMoreColors = {}, modifier = it)
+            ColorSwatchRow(currentColor = FavouriteColors.BLUE.argb, onPick = {}, onMoreColors = {}, favourites = com.boox.day.editor.tools.BuiltInPalettes.EVERYDAY.colors, modifier = it)
         }
-        assertEquals(216f, bounds.width / SCALE)
+        assertEquals(324f, bounds.width / SCALE)
         assertEquals(36f, bounds.height / SCALE)
     }
 
@@ -76,13 +76,13 @@ class ColorSwatchRenderTest {
     }
 
     @Test
-    fun theRowShowsTheChosenPalettesToolbarColours() {
+    fun theRowShowsAllTheChosenPalettesColours() {
         val earth = com.boox.day.editor.tools.BuiltInPalettes.EARTH_TONES
-        val terracotta = earth.toolbarColors[2].argb
+        val terracotta = earth.colors[2].argb
         val (bounds, image) = render("earth-tones-terracotta") {
-            ColorSwatchRow(currentColor = terracotta, onPick = {}, onMoreColors = {}, favourites = earth.toolbarColors, modifier = it)
+            ColorSwatchRow(currentColor = terracotta, onPick = {}, onMoreColors = {}, favourites = earth.colors, modifier = it)
         }
-        assertEquals(216f, bounds.width / SCALE)
+        assertEquals(324f, bounds.width / SCALE)
         // The third swatch is terracotta, ringed: its centre has that colour
         assertEquals(terracotta, image.getPixel(((2 * 36 + 18) * SCALE).toInt(), (18 * SCALE).toInt()))
     }
@@ -103,7 +103,7 @@ class ColorSwatchRenderTest {
             val activity = controller.get()
             activity.setContent {
                 CompositionLocalProvider(LocalDensity provides Density(SCALE, 1f)) {
-                    Box(Modifier.size(260.dp, 50.dp).background(Color.White)) {
+                    Box(Modifier.size(340.dp, 50.dp).background(Color.White)) {
                         Column(Modifier.padding(0.dp)) {
                             content(Modifier.onGloballyPositioned { bounds = it.boundsInRoot() })
                         }
@@ -114,7 +114,7 @@ class ColorSwatchRenderTest {
             val root = activity.findViewById<View>(android.R.id.content)
             val image = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
             root.draw(Canvas(image))
-            val crop = Bitmap.createBitmap(image, 0, 0, minOf((260 * SCALE).toInt(), image.width), minOf((50 * SCALE).toInt(), image.height))
+            val crop = Bitmap.createBitmap(image, 0, 0, minOf((340 * SCALE).toInt(), image.width), minOf((50 * SCALE).toInt(), image.height))
             val out = File("build/color-swatch-previews").apply { mkdirs() }
             File(out, "$name.png").outputStream().use { crop.compress(Bitmap.CompressFormat.PNG, 100, it) }
             return bounds to image

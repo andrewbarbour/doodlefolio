@@ -1254,7 +1254,7 @@ fun SharedToolbar(
                     var isStrokeMenuOpen by remember { mutableStateOf(false) }
                     var isPickerOpen by remember { mutableStateOf(false) }
                     // The tool's own palette (stage 6), saved with its settings: switching tools shows
-                    // that tool's. The quick swatches show its five toolbar colours (owner, 20 Dec 2026).
+                    // that tool's. The quick swatches show all its colours (owner, 20 Dec 2026).
                     val palette = com.boox.day.editor.tools.BuiltInPalettes.byId(setting.paletteId)
                     val pickColor: (Int) -> Unit = { argb ->
                         onChangeStrokeSetting(activeState.pen.penName, setting.copy(color = argb))
@@ -1275,7 +1275,7 @@ fun SharedToolbar(
                                 currentColor = setting.color,
                                 onPick = pickColor,
                                 onMoreColors = openPicker,
-                                favourites = palette.toolbarColors
+                                favourites = palette.colors
                             )
                         } else {
                             ColorSwatchButton(
@@ -1283,7 +1283,7 @@ fun SharedToolbar(
                                 onPick = pickColor,
                                 onMoreColors = openPicker,
                                 onOpenChange = { activeState.isDrawing = !it },
-                                favourites = palette.toolbarColors
+                                favourites = palette.colors
                             )
                         }
                         if (isPickerOpen) {

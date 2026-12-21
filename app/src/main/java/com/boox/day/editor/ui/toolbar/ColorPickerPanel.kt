@@ -128,7 +128,7 @@ fun ColorPickerPanel(
             Text(it, fontSize = 12.sp, color = MUTED, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
         }
-        SwatchGrid(palette.colors, currentColor, onPick)
+        SwatchGrid(palette.colors, currentColor, onPick, columns = PALETTE_COLUMNS)
 
         // 4. Custom colour: the entry point, not yet working (next step)
         Spacer(Modifier.height(8.dp))
@@ -239,15 +239,21 @@ internal fun PaletteMiniature(palette: ColorPalette, modifier: Modifier = Modifi
     }
 }
 
-/** Swatches six to a row, the tool's colour ringed. */
+/**
+ * Swatches [columns] to a row, the tool's colour ringed. A palette's eight sit four to a row spread
+ * across the panel (owner, 20 Dec 2026); the five favourites, six to a row, keep their 48 dp steps.
+ */
 @Composable
-private fun SwatchGrid(colors: List<NamedColor>, currentColor: Int, onPick: (Int) -> Unit) {
+private fun SwatchGrid(colors: List<NamedColor>, currentColor: Int, onPick: (Int) -> Unit, columns: Int = COLUMNS) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        for (row in colors.chunked(COLUMNS)) {
-            Row {
+        for (row in colors.chunked(columns)) {
+            Row(Modifier.width(SWATCH * COLUMNS)) {
                 for (color in row) {
-                    Swatch(color, FavouriteColors.sameColor(color.argb, currentColor), SWATCH, diameter = 30.dp) { onPick(color.argb) }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Swatch(color, FavouriteColors.sameColor(color.argb, currentColor), SWATCH, diameter = 30.dp) { onPick(color.argb) }
+                    }
                 }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -277,6 +283,7 @@ internal fun placePanel(anchor: IntRect, window: IntSize, panel: IntSize, margin
 }
 
 private const val COLUMNS = 6
+private const val PALETTE_COLUMNS = 4
 /** Each swatch's target: 48 dp, a full finger or stylus target. */
 private val SWATCH: Dp = 48.dp
 /** Six swatches and the padding: about a third of a portrait tablet. */

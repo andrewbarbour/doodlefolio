@@ -29,7 +29,7 @@ class ColorPaletteTest {
             assertTrue(palette.id, palette.builtIn)
             assertTrue(palette.id, palette.id.matches(Regex("[a-z_]+")))
             assertFalse(palette.id, palette.description.isNullOrBlank())
-            assertTrue("${palette.id}: ${palette.colors.size}", palette.colors.size in 10..14)
+            assertEquals(palette.id, ColorPalette.SIZE, palette.colors.size)
             assertEquals(palette.id, palette.colors.size, palette.colors.map { it.argb and 0xFFFFFF }.toSet().size)
             assertTrue(palette.id, palette.colors.all { (it.argb ushr 24) == 0xFF })  // opaque: opacity is the tool's
         }
@@ -49,18 +49,14 @@ class ColorPaletteTest {
     }
 
     @Test
-    fun eachPaletteNamesFiveOfItsOwnColoursForTheToolbar() {
+    fun everyPaletteHasEightColoursAllOnTheToolbar() {
         for (palette in BuiltInPalettes.all) {
-            assertEquals(palette.id, palette.toolbar, palette.toolbarColors.map { it.name })  // every name found
-            assertEquals(palette.id, ColorPalette.TOOLBAR_COUNT, palette.toolbarColors.toSet().size)
+            assertEquals(palette.id, ColorPalette.SIZE, palette.colors.size)
+            assertEquals(palette.id, ColorPalette.SIZE, palette.colors.map { it.argb and 0xFFFFFF }.toSet().size)
         }
-        // Everyday's are the favourites, so the toolbar is as before until another palette is chosen
-        assertEquals(FavouriteColors.defaults, BuiltInPalettes.EVERYDAY.toolbarColors)
-        // A palette that names none shows its first five
-        val plain = ColorPalette("plain", "Plain", colors = BuiltInPalettes.VIBRANT.colors)
-        assertEquals(BuiltInPalettes.VIBRANT.colors.take(5), plain.toolbarColors)
+        // Everyday starts with the favourites, so the toolbar begins as it did
+        assertEquals(FavouriteColors.defaults, BuiltInPalettes.EVERYDAY.colors.take(5))
     }
-
     @Test
     fun anUnknownIdGivesEveryday() {
         for (palette in BuiltInPalettes.all) assertEquals(palette, BuiltInPalettes.byId(palette.id))

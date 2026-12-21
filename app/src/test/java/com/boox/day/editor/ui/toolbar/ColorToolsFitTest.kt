@@ -45,7 +45,7 @@ class ColorToolsFitTest {
 
     @Test
     fun theRowIsCompactAndEachSwatchIsAStylusTarget() {
-        assertEquals(216.dp, ColorTools.SWATCH_ROW.width)  // five colours and the wheel, 36 dp each
+        assertEquals(324.dp, ColorTools.SWATCH_ROW.width)  // a palette's eight colours and the wheel, 36 dp each
         assertEquals(44.dp, ColorTools.SWATCH_BUTTON.width)
     }
 

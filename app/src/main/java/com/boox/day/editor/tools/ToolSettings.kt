@@ -55,7 +55,9 @@ object ToolDefaults {
 
     private fun PenSetting.normalized(penName: String): PenSetting = copy(
         opacity = if (opacity.isFinite()) opacity.coerceIn(MIN_OPACITY, 1f) else 1f,
-        paletteId = if (paletteId.isBlank() || paletteId in PLACEHOLDER_PALETTE_IDS) paletteFor(penName) else paletteId
+        paletteId = if (paletteId.isBlank() || paletteId in PLACEHOLDER_PALETTE_IDS) paletteFor(penName) else paletteId,
+        // Widths that make no sense (damaged settings) are dropped: the colour gets the tool's width
+        colorWidths = colorWidths.filterValues { it.isFinite() && it > 0f }
     )
 }
 

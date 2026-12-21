@@ -244,9 +244,9 @@ internal fun hueAt(x: Float, width: Float, inset: Float): Float =
 
 /**
  * Calls [onMove] with each position of the finger or stylus that touches here, from the touch
- * itself to the lift, and keeps the gesture from anything under it.
+ * itself to the lift, then [onEnd]; and keeps the gesture from anything under it.
  */
-private suspend fun PointerInputScope.followTouch(onMove: (Float, Float) -> Unit) {
+internal suspend fun PointerInputScope.followTouch(onEnd: () -> Unit = {}, onMove: (Float, Float) -> Unit) {
     awaitEachGesture {
         val down = awaitFirstDown()
         down.consume()
@@ -259,6 +259,7 @@ private suspend fun PointerInputScope.followTouch(onMove: (Float, Float) -> Unit
             change.consume()
             onMove(change.position.x, change.position.y)
         }
+        onEnd()
     }
 }
 

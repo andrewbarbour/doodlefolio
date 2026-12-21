@@ -3,7 +3,9 @@ package com.boox.day.editor.ui.toolbar
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,6 +44,9 @@ import com.boox.day.ui.theme.EInkTheme
  * palette, all eight colours, as [colors] (owner, 20 Dec 2026). The tool in hand's colour has a ring
  * around it; a colour not in the row rings the wheel instead, with that colour in its centre. Light
  * colours get a grey outline so they show on the white bar.
+ *
+ * [widthControl] (stage 9): the width slider and preview. On the toolbar, a tap on the colour the
+ * tool already has opens it under the row ([onOpenChange] says when it opens and closes).
  */
 @Composable
 fun ColorSwatchRow(
@@ -51,13 +56,31 @@ fun ColorSwatchRow(
     modifier: Modifier = Modifier,
     colors: List<NamedColor> = BuiltInPalettes.EVERYDAY.colors,
     target: Dp = SWATCH_TARGET,
+    widthControl: (@Composable () -> Unit)? = null,
+    onOpenChange: (Boolean) -> Unit = {},
 ) {
     val current = InkColors.matching(currentColor, colors)
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        for (color in colors) {
-            Swatch(color, selected = color == current, target = target) { onPick(color.argb) }
+    var widthOpen by remember { mutableStateOf(false) }
+    fun setWidthOpen(value: Boolean) { widthOpen = value; onOpenChange(value) }
+    Box(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            for (color in colors) {
+                Swatch(color, selected = color == current, target = target) {
+                    if (color == current && widthControl != null) setWidthOpen(!widthOpen) else onPick(color.argb)
+                }
+            }
+            MoreColors(currentColor, custom = current == null, target = target, onClick = onMoreColors)
         }
-        MoreColors(currentColor, custom = current == null, target = target, onClick = onMoreColors)
+        if (widthOpen && widthControl != null) {
+            Popup(
+                offset = IntOffset(0, with(LocalDensity.current) { target.roundToPx() }),
+                alignment = Alignment.TopStart,
+                onDismissRequest = { setWidthOpen(false) },
+                properties = PopupProperties(focusable = true)
+            ) {
+                Box(Modifier.popupPanel()) { widthControl() }
+            }
+        }
     }
 }
 
@@ -66,7 +89,8 @@ fun colorSwatchRowWidth(count: Int = com.boox.day.editor.tools.ColorPalette.SIZE
 
 /**
  * The quick colours folded into one button, for a bar with no room for the row: the tool's colour,
- * which opens the row under it. A pick there closes it.
+ * which opens the row under it, with [widthControl] (stage 9) under the row. With a width control
+ * the row stays open after a pick, so the width can be set; without one, a pick closes it.
  */
 @Composable
 fun ColorSwatchButton(
@@ -76,6 +100,7 @@ fun ColorSwatchButton(
     onOpenChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     colors: List<NamedColor> = BuiltInPalettes.EVERYDAY.colors,
+    widthControl: (@Composable () -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     fun setOpen(value: Boolean) { open = value; onOpenChange(value) }
@@ -96,20 +121,26 @@ fun ColorSwatchButton(
                 onDismissRequest = { setOpen(false) },
                 properties = PopupProperties(focusable = true)
             ) {
-                ColorSwatchRow(
-                    currentColor = currentColor,
-                    colors = colors,
-                    onPick = { setOpen(false); onPick(it) },
-                    onMoreColors = { setOpen(false); onMoreColors() },
-                    modifier = Modifier
-                        .background(EInkTheme.PopupMenu.background, RoundedCornerShape(10.dp))
-                        .border(EInkTheme.PopupMenu.borderWidth, Color(0xFFBDBDBD), RoundedCornerShape(10.dp))
-                        .padding(6.dp)
-                )
+                Column(Modifier.popupPanel(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ColorSwatchRow(
+                        currentColor = currentColor,
+                        colors = colors,
+                        onPick = { if (widthControl == null) setOpen(false); onPick(it) },
+                        onMoreColors = { setOpen(false); onMoreColors() },
+                    )
+                    widthControl?.invoke()
+                }
             }
         }
     }
 }
+
+/** A small pop-up's white card with a grey edge. */
+private fun Modifier.popupPanel(): Modifier = this
+    .background(EInkTheme.PopupMenu.background, RoundedCornerShape(10.dp))
+    .border(EInkTheme.PopupMenu.borderWidth, Color(0xFFBDBDBD), RoundedCornerShape(10.dp))
+    .padding(6.dp)
+
 
 @Composable
 internal fun Swatch(

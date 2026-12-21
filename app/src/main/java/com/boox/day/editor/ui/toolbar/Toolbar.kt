@@ -145,6 +145,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.boox.day.ui.showHint
+import com.boox.day.editor.tools.strokeColor
+import com.boox.day.editor.tools.withColor
+import com.boox.day.editor.tools.withWidth
 
 private val toolbarLog = TaggedLog("Toolbar")
 
@@ -1268,8 +1271,21 @@ fun SharedToolbar(
                     }
                     val edits = remember(pen, editRevision) { com.boox.day.data.datastore.CustomPaletteStore.editsFor(context, pen) }
                     val palette = com.boox.day.editor.tools.ToolPalettes.resolve(pen, setting.paletteId, edits)
+                    // A colour comes with the width the tool last drew it with (stage 9)
                     val pickColor: (Int) -> Unit = { argb ->
-                        onChangeStrokeSetting(activeState.pen.penName, setting.copy(color = argb))
+                        onChangeStrokeSetting(activeState.pen.penName, setting.withColor(argb))
+                    }
+                    // The width slider and preview for the tool's colour; the width is kept for that colour
+                    val widthControl: (androidx.compose.ui.unit.Dp) -> @Composable () -> Unit = { w ->
+                        {
+                            WidthControl(
+                                pen = pen,
+                                color = setting.strokeColor(),
+                                width = setting.strokeSize,
+                                onWidth = { width -> onChangeStrokeSetting(pen.penName, setting.withWidth(width)) },
+                                controlWidth = w,
+                            )
+                        }
                     }
                     val openPicker: () -> Unit = {
                         activeState.isDrawing = false
@@ -1287,7 +1303,9 @@ fun SharedToolbar(
                                 currentColor = setting.color,
                                 onPick = pickColor,
                                 onMoreColors = openPicker,
-                                colors = palette.colors
+                                colors = palette.colors,
+                                widthControl = widthControl(WIDTH_CONTROL_WIDTH),
+                                onOpenChange = { activeState.isDrawing = !it },
                             )
                         } else {
                             ColorSwatchButton(
@@ -1295,7 +1313,8 @@ fun SharedToolbar(
                                 onPick = pickColor,
                                 onMoreColors = openPicker,
                                 onOpenChange = { activeState.isDrawing = !it },
-                                colors = palette.colors
+                                colors = palette.colors,
+                                widthControl = widthControl(WIDTH_CONTROL_WIDTH),
                             )
                         }
                         if (isPickerOpen) {
@@ -1304,6 +1323,7 @@ fun SharedToolbar(
                                 toolName = com.boox.day.editor.tools.DrawingTools.forPen(activeState.pen).label,
                                 palette = palette,
                                 palettes = com.boox.day.editor.tools.ToolPalettes.listFor(pen, edits),
+                                widthControl = widthControl(PANEL_WIDTH - 20.dp),
                                 edits = PaletteEditActions(
                                     // A colour changed: if the tool was using it, the tool takes the new one
                                     onEditColor = { edited, index, argb ->

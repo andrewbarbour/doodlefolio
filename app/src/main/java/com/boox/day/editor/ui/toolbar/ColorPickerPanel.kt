@@ -86,6 +86,7 @@ fun ColorPickerPopup(
     onDismiss: () -> Unit,
     palettes: List<ColorPalette> = BuiltInPalettes.all,
     edits: PaletteEditActions? = null,
+    widthControl: (@Composable () -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val position = with(density) { AnchoredPanelPosition(margin = 8.dp.roundToPx(), gap = 6.dp.roundToPx()) }
@@ -119,6 +120,7 @@ fun ColorPickerPopup(
                 palettes = palettes,
                 onCustomColor = { editorFor = ONE_OFF },
                 edits = edits,
+                widthControl = widthControl,
                 editing = editing,
                 onEditingChange = { editing = it },
                 onEditColor = { editorFor = it },
@@ -141,6 +143,7 @@ fun ColorPickerPanel(
     modifier: Modifier = Modifier,
     palettes: List<ColorPalette> = BuiltInPalettes.all,
     onCustomColor: (() -> Unit)? = null,
+    widthControl: (@Composable () -> Unit)? = null,
     edits: PaletteEditActions? = null,
     editing: Boolean = false,
     onEditingChange: (Boolean) -> Unit = {},
@@ -191,6 +194,9 @@ fun ColorPickerPanel(
         // 3. Edit this palette's colours for the tool (stage 8)
         edits?.let { EditColoursRow(it, palette, editing, onEditingChange) }
 
+        // The width of the tool's colour, with a preview (stage 9)
+        if (!editing) widthControl?.let { Box(Modifier.padding(top = 8.dp)) { it() } }
+
         // 4. Custom colour: a one-off colour from the custom colour editor (stage 7)
         if (!editing) {
             val tint = if (onCustomColor != null) INK else MUTED
@@ -215,8 +221,8 @@ fun ColorPickerPanel(
                 }
             }
 
-            // Width lives in the pen size & colour menu until the tool settings panel comes
-            Row(
+            // Without a width control, width is in the pen size & colour menu
+            if (widthControl == null) Row(
                 Modifier
                     .height(48.dp)
                     .semantics { role = Role.Button }

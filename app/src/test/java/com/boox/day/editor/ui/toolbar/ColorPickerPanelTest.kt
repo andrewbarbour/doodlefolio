@@ -23,7 +23,8 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.boox.day.editor.tools.FavouriteColors
-import com.boox.day.editor.tools.WritingPalette
+import com.boox.day.editor.tools.BuiltInPalettes
+import com.boox.day.editor.tools.ColorPalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,25 +45,8 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ColorPickerPanelTest {
 
-    @Test
-    fun thePaletteIsTwelveDistinctWritingColoursWithTheFavourites() {
-        val palette = WritingPalette.colors
-        assertEquals(12, palette.size)
-        assertEquals(12, palette.map { it.argb and 0xFFFFFF }.toSet().size)
-        assertTrue(palette.containsAll(FavouriteColors.defaults))
-        // Dark enough to write with on white: none needs the light outline
-        for (color in palette) assertTrue(color.name, !FavouriteColors.isLight(color.argb))
-    }
-
-    @Test
-    fun aColourIsNamedOrShownAsHex() {
-        assertEquals("Blue", WritingPalette.nameOf(FavouriteColors.BLUE.argb))
-        assertEquals("Teal", WritingPalette.nameOf(0xFF00796B.toInt()))
-        assertEquals("#FFEB3B", WritingPalette.nameOf(0xFFFFEB3B.toInt()))
-    }
-
     private val window = IntSize(800, 1280)
-    private val panel = IntSize(308, 440)
+    private val panel = IntSize(308, 480)
 
     @Test
     fun thePanelOpensUnderItsAnchorCentredOnIt() {
@@ -79,7 +63,7 @@ class ColorPickerPanelTest {
     @Test
     fun thePanelGoesAboveAnAnchorNearTheBottom() {
         val anchor = IntRect(400, 1200, 440, 1244)
-        assertEquals(1200 - 6 - 440, placePanel(anchor, window, panel, 8, 6).y)
+        assertEquals(1200 - 6 - 480, placePanel(anchor, window, panel, 8, 6).y)
     }
 
     @Test
@@ -93,21 +77,25 @@ class ColorPickerPanelTest {
     fun thePanelIsCompactAndDraws() {
         val panelBounds = render("picker-blue", FavouriteColors.BLUE.argb)
         assertEquals(308f, panelBounds.width)
-        // Small enough to leave most of the page in view: under a third of a portrait tablet's height
-        assertTrue("${panelBounds.height}", panelBounds.height <= 1280 / 3f + 40)
-        render("picker-custom-yellow", 0xFFFFEB3B.toInt())
+        // Small enough to leave most of the page in view: under 500 dp, two fifths of a portrait tablet
+        assertTrue("${panelBounds.height}", panelBounds.height <= 500)
+        render("picker-highlighter-yellow", 0xFFFFEB3B.toInt(), BuiltInPalettes.HIGHLIGHTER)
+        for (palette in listOf(BuiltInPalettes.PASTEL, BuiltInPalettes.MONOCHROME, BuiltInPalettes.COLOURED_PENCIL)) {
+            render("picker-${palette.id}", FavouriteColors.BLUE.argb, palette)
+        }
     }
 
-    private fun render(name: String, color: Int): Rect {
+    private fun render(name: String, color: Int, palette: ColorPalette = BuiltInPalettes.EVERYDAY): Rect {
         var bounds = Rect.Zero
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         try {
             val activity = controller.get()
             activity.setContent {
                 CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
-                    Box(Modifier.size(340.dp, 560.dp).background(Color(0xFFEEEEEE))) {
+                    Box(Modifier.size(340.dp, 620.dp).background(Color(0xFFEEEEEE))) {
                         ColorPickerPanel(
-                            currentColor = color, toolName = "Pen", onPick = {}, onPenWidth = {}, onClose = {},
+                            currentColor = color, toolName = "Pen", palette = palette, onPaletteChange = {},
+                            onPick = {}, onPenWidth = {}, onClose = {},
                             modifier = Modifier.onGloballyPositioned { bounds = it.boundsInRoot() }
                         )
                     }
@@ -117,7 +105,7 @@ class ColorPickerPanelTest {
             val root = activity.findViewById<View>(android.R.id.content)
             val image = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
             root.draw(Canvas(image))
-            val crop = Bitmap.createBitmap(image, 0, 0, minOf(340, image.width), minOf(560, image.height))
+            val crop = Bitmap.createBitmap(image, 0, 0, minOf(340, image.width), minOf(620, image.height))
             val out = File("build/color-picker-previews").apply { mkdirs() }
             File(out, "$name.png").outputStream().use { crop.compress(Bitmap.CompressFormat.PNG, 100, it) }
         } finally {

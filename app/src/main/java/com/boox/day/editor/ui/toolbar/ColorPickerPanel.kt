@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -41,19 +46,24 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.boox.day.editor.tools.FavouriteColors
 import com.boox.day.editor.tools.NamedColor
-import com.boox.day.editor.tools.WritingPalette
+import com.boox.day.editor.tools.BuiltInPalettes
+import com.boox.day.editor.tools.ColorPalette
 import com.boox.day.ui.noRippleClickable
 
+
 /**
- * The colour picker (Dec 2026, colour picker redesign stage 4): a small panel anchored to the colour
- * wheel, in four parts: the colour in use, the favourites, the palette and (reserved for the next
- * step) a custom colour. A pick changes the tool in hand at once and the panel stays open, so the
- * colour in use shows the change; it closes with × or a tap outside, which is not drawn on the page.
+ * The colour picker (Dec 2026, colour picker redesign stages 4 and 5): a small panel anchored to the
+ * colour wheel, in four parts: the colour in use, the favourites, the palette (with a selector for
+ * the built-in palettes) and (reserved for the next step) a custom colour. A pick changes the tool
+ * in hand at once and the panel stays open, so the colour in use shows the change; changing palette
+ * changes only the swatches. It closes with × or a tap outside, which is not drawn on the page.
  */
 @Composable
 fun ColorPickerPopup(
     currentColor: Int,
     toolName: String,
+    palette: ColorPalette,
+    onPaletteChange: (ColorPalette) -> Unit,
     onPick: (Int) -> Unit,
     onPenWidth: () -> Unit,
     onDismiss: () -> Unit,
@@ -65,7 +75,7 @@ fun ColorPickerPopup(
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)
     ) {
-        ColorPickerPanel(currentColor, toolName, onPick, onPenWidth, onDismiss)
+        ColorPickerPanel(currentColor, toolName, palette, onPaletteChange, onPick, onPenWidth, onDismiss)
     }
 }
 
@@ -73,10 +83,13 @@ fun ColorPickerPopup(
 fun ColorPickerPanel(
     currentColor: Int,
     toolName: String,
+    palette: ColorPalette,
+    onPaletteChange: (ColorPalette) -> Unit,
     onPick: (Int) -> Unit,
     onPenWidth: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    palettes: List<ColorPalette> = BuiltInPalettes.all,
 ) {
     val shape = RoundedCornerShape(12.dp)
     Column(
@@ -90,7 +103,7 @@ fun ColorPickerPanel(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(40.dp)) { swatchCircle(currentColor, ring = false, diameter = 36.dp) }
             Column(Modifier.padding(start = 10.dp).weight(1f)) {
-                Text(WritingPalette.nameOf(currentColor), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = INK)
+                Text(BuiltInPalettes.nameOf(currentColor, palette), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = INK)
                 Text("$toolName colour", fontSize = 13.sp, color = MUTED)
             }
             Box(
@@ -106,9 +119,14 @@ fun ColorPickerPanel(
         SectionTitle("Favourites")
         SwatchGrid(FavouriteColors.defaults, currentColor, onPick)
 
-        // 3. The palette
+        // 3. The palette: which one, then its colours
         SectionTitle("Palette")
-        SwatchGrid(WritingPalette.colors, currentColor, onPick)
+        PaletteSelector(palettes, palette, onPaletteChange)
+        palette.description?.let {
+            Text(it, fontSize = 12.sp, color = MUTED, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
+        }
+        SwatchGrid(palette.colors, currentColor, onPick)
 
         // 4. Custom colour: the entry point, not yet working (next step)
         Spacer(Modifier.height(8.dp))
@@ -153,6 +171,70 @@ private fun SectionTitle(text: String) {
         color = MUTED,
         modifier = Modifier.padding(top = 10.dp, bottom = 2.dp).semantics { heading() }
     )
+}
+
+/**
+ * The palettes side by side, scrolled to the chosen one: each a chip with a miniature of its colours
+ * and its name, the chosen one with a dark border. One tap changes the swatches below.
+ */
+@Composable
+private fun PaletteSelector(palettes: List<ColorPalette>, selected: ColorPalette, onSelect: (ColorPalette) -> Unit) {
+    val scroll = rememberScrollState()
+    val chipPx = with(LocalDensity.current) { (CHIP_WIDTH + CHIP_GAP).roundToPx() }
+    LaunchedEffect(Unit) {
+        // The chosen chip in view, the one before it peeking in
+        scroll.scrollTo((palettes.indexOf(selected).coerceAtLeast(0) * chipPx - chipPx / 2).coerceAtLeast(0))
+    }
+    Row(
+        Modifier.horizontalScroll(scroll).padding(end = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(CHIP_GAP)
+    ) {
+        for (palette in palettes) {
+            val isSelected = palette.id == selected.id
+            val chipShape = RoundedCornerShape(8.dp)
+            Column(
+                Modifier
+                    .width(CHIP_WIDTH)
+                    .height(56.dp)
+                    .border(if (isSelected) 2.dp else 1.dp, if (isSelected) INK else CHIP_BORDER, chipShape)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = listOfNotNull(palette.name, palette.description).joinToString(": ")
+                        this.selected = isSelected
+                        role = Role.RadioButton
+                    }
+                    .noRippleClickable { onSelect(palette) }
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                PaletteMiniature(palette)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    palette.name,
+                    fontSize = 11.sp,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = INK,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+/** A palette's colours as two rows of small dots, light ones outlined. */
+@Composable
+internal fun PaletteMiniature(palette: ColorPalette, modifier: Modifier = Modifier) {
+    val perRow = (palette.colors.size + 1) / 2
+    Canvas(modifier.width(MINI_DOT * perRow + 2.dp * (perRow - 1)).height(MINI_DOT * 2 + 2.dp)) {
+        val d = MINI_DOT.toPx()
+        val step = d + 2.dp.toPx()
+        palette.colors.forEachIndexed { i, color ->
+            val centre = Offset((i % perRow) * step + d / 2, (i / perRow) * step + d / 2)
+            drawCircle(Color(color.argb).copy(alpha = 1f), d / 2, centre)
+            if (FavouriteColors.isLight(color.argb)) drawCircle(CHIP_BORDER, d / 2, centre, style = Stroke(0.75.dp.toPx()))
+        }
+    }
 }
 
 /** Swatches six to a row, the tool's colour ringed. */
@@ -200,3 +282,8 @@ val PANEL_WIDTH: Dp = SWATCH * COLUMNS + 20.dp
 private val INK = Color(0xFF202124)
 private val MUTED = Color(0xFF6B6B6B)
 private val PANEL_BORDER = Color(0xFFBDBDBD)
+private val CHIP_BORDER = Color(0xFFD0D0D0)
+/** Room for "Coloured Pencil" at 11 sp and a miniature of 12 colours. */
+private val CHIP_WIDTH: Dp = 92.dp
+private val CHIP_GAP: Dp = 6.dp
+private val MINI_DOT: Dp = 9.dp

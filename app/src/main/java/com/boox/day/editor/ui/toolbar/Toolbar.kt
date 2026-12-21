@@ -1253,6 +1253,8 @@ fun SharedToolbar(
                     val setting = currentPenSetting ?: return@colorTools
                     var isStrokeMenuOpen by remember { mutableStateOf(false) }
                     var isPickerOpen by remember { mutableStateOf(false) }
+                    // The palette last chosen (stage 5), kept apart from the pen settings
+                    var palette by remember { mutableStateOf(com.boox.day.data.datastore.ColorPreferencesStore.palette(context)) }
                     val pickColor: (Int) -> Unit = { argb ->
                         onChangeStrokeSetting(activeState.pen.penName, setting.copy(color = argb))
                     }
@@ -1281,6 +1283,11 @@ fun SharedToolbar(
                             ColorPickerPopup(
                                 currentColor = setting.color,
                                 toolName = com.boox.day.editor.tools.DrawingTools.forPen(activeState.pen).label,
+                                palette = palette,
+                                onPaletteChange = {
+                                    palette = it
+                                    com.boox.day.data.datastore.ColorPreferencesStore.setPalette(context, it)
+                                },
                                 onPick = pickColor,
                                 onPenWidth = {
                                     closePicker()

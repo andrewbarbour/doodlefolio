@@ -289,12 +289,10 @@ private fun WeekDayColumn(
     }
 }
 
-private val HOUR_HEIGHT: Dp = 56.dp
-private const val FIRST_SHOWN_HOUR = 7
-
 /**
- * The selected day as a timeline of hours in the calendar area (Dec 2026). All-day events sit above
- * the hours; events at the same time share the width.
+ * The selected day's events in the calendar area (Dec 2026), like the Events tab: the start and end
+ * time on the first line, the event's name below it, and a line under each event. Only the events,
+ * not the hours of the day.
  */
 @Composable
 fun DaySpanView(
@@ -309,150 +307,57 @@ fun DaySpanView(
     val events by produceState(initialValue = emptyList<CalendarEvent>(), selectedDate, refreshKey) {
         value = runCatching { eventsFor(selectedDate) }.getOrDefault(emptyList()).inDayOrder()
     }
-    val allDay = events.filter { it.isAllDay }
-    val timed = events.filter { !it.isAllDay }
     val title = remember(date) {
         date.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.getDefault()))
-    }
-    val zone = ZoneId.systemDefault()
-    val dayStart = remember(date) { date.atStartOfDay(zone).toInstant().toEpochMilli() }
-    val dayEnd = remember(date) { date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() }
-    val blocks = remember(timed, dayStart) { layoutBlocks(timed, dayStart, dayEnd) }
-
-    val scroll = rememberScrollState()
-    val hourPx = with(LocalDensity.current) { HOUR_HEIGHT.toPx() }
-    LaunchedEffect(selectedDate, blocks.isNotEmpty()) {
-        // Opens at the first event (an hour before it), or at 7 am on a day without events
-        val firstMinute = blocks.minOfOrNull { it.startMinute }
-        val hour = if (firstMinute == null) FIRST_SHOWN_HOUR else maxOf(0, firstMinute / 60 - 1)
-        scroll.scrollTo((hour * hourPx).toInt())
     }
 
     Column(modifier.background(Paper)) {
         StepBar(title, onStep)
-        if (allDay.isNotEmpty()) {
-            Column(
-                Modifier.fillMaxWidth().padding(start = 56.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                allDay.forEach { event -> EventBlockText(event, "All day", Modifier.fillMaxWidth()) }
+        if (events.isEmpty()) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Text(
+                    text = "No events",
+                    fontSize = EInkTheme.Typography.bodyLarge,
+                    color = EInkTheme.Colors.darkGray
+                )
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(EInkTheme.Colors.lightGray))
-        }
-        Box(Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll)) {
-            Column(Modifier.fillMaxWidth()) {
-                for (hour in 0 until 24) {
-                    Row(Modifier.fillMaxWidth().height(HOUR_HEIGHT)) {
-                        Text(
-                            text = hourLabel(hour, use24Hour),
-                            modifier = Modifier.width(52.dp).padding(end = 4.dp),
-                            textAlign = TextAlign.End,
-                            fontSize = EInkTheme.Typography.labelSmall,
-                            color = EInkTheme.Colors.darkGray,
-                            maxLines = 1
-                        )
-                        Box(Modifier.weight(1f).height(1.dp).background(EInkTheme.Colors.lightGray))
-                    }
-                }
-            }
-            BoxWithConstraints(Modifier.fillMaxWidth().height(HOUR_HEIGHT * 24).padding(start = 56.dp, end = 6.dp)) {
-                val width = maxWidth
-                blocks.forEach { block ->
-                    val laneWidth = width / block.lanes
-                    val top = HOUR_HEIGHT * (block.startMinute / 60f)
-                    val height = (HOUR_HEIGHT * ((block.endMinute - block.startMinute) / 60f)).coerceAtLeast(26.dp)
-                    val start = block.event.startTime
-                    EventBlockText(
-                        event = block.event,
-                        time = timeText(start, use24Hour) + (block.event.endTime?.let { " – " + timeText(it, use24Hour) } ?: ""),
-                        modifier = Modifier
-                            .offset(x = laneWidth * block.lane, y = top)
-                            .width(laneWidth - 2.dp)
-                            .height(height)
-                    )
-                }
+        } else {
+            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+                events.forEach { event -> DayEventRow(event, use24Hour) }
             }
         }
     }
 }
 
 @Composable
-private fun EventBlockText(event: CalendarEvent, time: String, modifier: Modifier) {
-    Column(
-        modifier
-            .background(Paper, RoundedCornerShape(4.dp))
-            .border(1.dp, Ink, RoundedCornerShape(4.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp)
-    ) {
+private fun DayEventRow(event: CalendarEvent, use24Hour: Boolean) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Text(
+            text = dayEventTime(event, use24Hour),
+            modifier = Modifier.padding(top = 12.dp),
+            fontSize = EInkTheme.Typography.bodyMedium,
+            color = EInkTheme.Colors.darkGray,
+            maxLines = 1
+        )
         Text(
             text = event.title.ifBlank { "(No title)" },
-            fontSize = EInkTheme.Typography.bodySmall,
+            modifier = Modifier.padding(top = 2.dp, bottom = 12.dp),
+            fontSize = EInkTheme.Typography.bodyLarge,
             fontWeight = FontWeight.SemiBold,
             color = Ink,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
-        Text(
-            text = time,
-            fontSize = EInkTheme.Typography.labelSmall,
-            color = EInkTheme.Colors.darkGray,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Box(Modifier.fillMaxWidth().height(1.dp).background(EInkTheme.Colors.darkGray))
     }
 }
 
-private fun hourLabel(hour: Int, use24Hour: Boolean): String = when {
-    use24Hour -> "%02d:00".format(hour)
-    hour == 0 -> "12 am"
-    hour < 12 -> "$hour am"
-    hour == 12 -> "12 pm"
-    else -> "${hour - 12} pm"
-}
-
-/** One timed event placed on the day: minutes from midnight, and its lane among events that overlap it. */
-internal data class DayBlock(
-    val event: CalendarEvent,
-    val startMinute: Int,
-    val endMinute: Int,
-    val lane: Int,
-    val lanes: Int
-)
-
-/**
- * Places timed events on the day: each takes the first free lane, and every event in a group of
- * events that overlap one another gets that group's number of lanes. Events running past midnight
- * are cut at the day's edges; an event without an end lasts 30 minutes.
- */
-internal fun layoutBlocks(events: List<CalendarEvent>, dayStart: Long, dayEnd: Long): List<DayBlock> {
-    data class Span(val event: CalendarEvent, val start: Int, val end: Int)
-    val minute = 60_000L
-    val spans = events.map { event ->
-        val start = ((event.startTime.coerceIn(dayStart, dayEnd) - dayStart) / minute).toInt()
-        val rawEnd = event.endTime ?: (event.startTime + 30 * minute)
-        val end = ((rawEnd.coerceIn(dayStart, dayEnd) - dayStart) / minute).toInt()
-        Span(event, start, maxOf(end, start + 15))
-    }.sortedWith(compareBy({ it.start }, { -it.end }))
-
-    val result = mutableListOf<DayBlock>()
-    var group = mutableListOf<Pair<Span, Int>>()
-    var groupEnd = -1
-    fun closeGroup() {
-        val lanes = (group.maxOfOrNull { it.second } ?: -1) + 1
-        group.forEach { (span, lane) -> result += DayBlock(span.event, span.start, span.end, lane, lanes) }
-        group = mutableListOf()
-    }
-    val laneEnds = mutableListOf<Int>()
-    for (span in spans) {
-        if (span.start >= groupEnd && group.isNotEmpty()) {
-            closeGroup()
-            laneEnds.clear()
-        }
-        val lane = laneEnds.indexOfFirst { it <= span.start }.takeIf { it >= 0 } ?: laneEnds.size.also { laneEnds += 0 }
-        laneEnds[lane] = span.end
-        group += span to lane
-        groupEnd = maxOf(groupEnd, span.end)
-    }
-    if (group.isNotEmpty()) closeGroup()
-    return result
+/** "5:00 PM – 6:00 PM" (or "17:00 – 18:00"); "All day"; only the start when there is no end. */
+internal fun dayEventTime(event: CalendarEvent, use24Hour: Boolean, zone: ZoneId = ZoneId.systemDefault()): String {
+    if (event.isAllDay) return "All day"
+    val format = DateTimeFormatter.ofPattern(if (use24Hour) "H:mm" else "h:mm a", Locale.getDefault())
+    fun at(millis: Long) = Instant.ofEpochMilli(millis).atZone(zone).format(format)
+    val start = at(event.startTime)
+    val end = event.endTime?.takeIf { it > event.startTime }?.let(::at) ?: return start
+    return "$start – $end"
 }

@@ -10,6 +10,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -391,8 +393,11 @@ fun MainScreen(
     var quickViewOpeningDate by remember { mutableStateOf<String?>(null) }
     var palmaWeekSnapVersion by remember { mutableIntStateOf(0) }
 
-    // Events panel tab state: "events" or "due"
-    var selectedEventsTab by rememberSaveable { mutableStateOf("events") }
+    // Events panel tab state: "events" or "due"; "due" or "done" where the panel is Due | Done
+    // (Dec 2026: the calendar area's Day view shows the events; Palma keeps Events | Due)
+    val dueDoneTabs = !LayoutProfiles.isPalmaScreen
+    var selectedEventsTab by rememberSaveable { mutableStateOf(if (dueDoneTabs) "due" else "events") }
+    if (dueDoneTabs && selectedEventsTab == "events") selectedEventsTab = "due"
 
     // Notification permission: the reminder card asks by itself (ui/permissions/PermissionAsk, Oct 2026)
 
@@ -421,6 +426,9 @@ fun MainScreen(
     }
     val eventsPanelDueCount by key(selectedDate, dueFlowToday) {
         remember { eventsViewModel.getDueTaskCount(selectedDate) }.collectAsState(initial = 0)
+    }
+    val eventsPanelDoneCount by key(selectedDate) {
+        remember { eventsViewModel.getDoneTaskCount(selectedDate) }.collectAsState(initial = 0)
     }
 
     // Repository for day-page mapping (use appRepository.dayPageRepository for shared cache)
@@ -2241,7 +2249,8 @@ fun MainScreen(
                                     selectedTab = selectedEventsTab,
                                     onTabSelected = { selectedEventsTab = it },
                                     eventsCount = eventsPanelEventsCount,  // Already an Int from count flow
-                                    dueCount = eventsPanelDueCount
+                                    dueCount = eventsPanelDueCount,
+                                    doneCount = if (dueDoneTabs) eventsPanelDoneCount else null
                                 )
                                 // Right side: Filter icons (when connected accounts AND Events tab) OR Date label
                                 val showFilterIconsCollapsed = hasAnyExternalAccount && selectedEventsTab == "events"
@@ -3294,8 +3303,14 @@ fun MainScreen(
                         showMonthAndSync(d.year, d.monthValue - 1)
                     }
                 }
-                selectedEventsTab = tab
-                isEventsExpanded = true
+                if (dueDoneTabs && tab == "events") {
+                    // The day's events are in the calendar area's Day view (Dec 2026)
+                    calendarSpan = com.boox.day.ui.calendar.CalendarSpan.Day
+                    com.boox.day.ui.calendar.CalendarSpan.remember(context, calendarSpan)
+                } else {
+                    selectedEventsTab = tab
+                    isEventsExpanded = true
+                }
             },
             onNoteLinkChanged = { noteLinkRefreshTrigger++ },
             onMemoDayReloaded = { newPageId, count ->
@@ -6778,6 +6793,12 @@ private fun EventsGrid(
 
             // Content area - switches between Events and Due tabs
             when (selectedEventsTab) {
+                "done" -> DoneTasksList(
+                    tasks = dayPanel.doneTasks,
+                    ready = dayPanel.doneTasksReady,
+                    onClick = { task -> onDueTaskClick?.invoke(task) },
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                )
                 "events" -> {
                     // Events list
                     if (!dayPanel.eventsReady && !isSyncing) {
@@ -7244,7 +7265,8 @@ private fun ExpandedEventsList(
                     selectedTab = selectedEventsTab,
                     onTabSelected = onTabSelected,
                     eventsCount = sortedEvents.size,
-                    dueCount = dueTasksData.totalCount
+                    dueCount = dueTasksData.totalCount,
+                    doneCount = if (LayoutProfiles.isPalmaScreen) null else dayPanel.doneTasks.size
                 )
                 // Right side: Filter icons (when connected accounts) OR Date label (standalone mode)
                 val showFilterIcons = (hasGoogleAccount || hasOutlookAccount || hasCalDavAccount) && selectedEventsTab == "events"
@@ -7278,6 +7300,12 @@ private fun ExpandedEventsList(
 
             // Content area - switches between Events and Due tabs
             when (selectedEventsTab) {
+                "done" -> DoneTasksList(
+                    tasks = dayPanel.doneTasks,
+                    ready = dayPanel.doneTasksReady,
+                    onClick = { task -> onDueTaskClick?.invoke(task) },
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                )
                 "events" -> {
                     // Events list or empty state
                     if (!dayPanel.eventsReady) {
@@ -7436,6 +7464,7 @@ private fun ExpandedEventsList(
                     text = when (selectedEventsTab) {
                         "events" -> if (!dayPanel.eventsReady) "" else "${sortedEvents.size} event${if (sortedEvents.size != 1) "s" else ""}"
                         "due" -> if (!dayPanel.dueTasksReady) "" else "${dueTasksData.totalCount} due task${if (dueTasksData.totalCount != 1) "s" else ""}"
+                        "done" -> if (!dayPanel.doneTasksReady) "" else "${dayPanel.doneTasks.size} done"
                         else -> ""
                     },
                     fontSize = 14.sp,
@@ -7876,7 +7905,8 @@ internal fun EventsPanelTabs(
     eventsCount: Int = 0,          // Optional: show count badge on Events tab
     dueCount: Int = 0,             // Optional: show count badge on Due tab
     modifier: Modifier = Modifier,
-    large: Boolean = false         // Finger-size tabs (Go 6 Events/Due popup, Oct 2026)
+    large: Boolean = false,        // Finger-size tabs (Go 6 Events/Due popup, Oct 2026)
+    doneCount: Int? = null         // Given: the tabs are Due | Done (Dec 2026; events are in the Day view)
 ) {
     // DEBUG: Log every recomposition to verify isolation is working
     Log.d("EventsPanelTabs", "RECOMPOSE: selectedTab=$selectedTab eventsCount=$eventsCount dueCount=$dueCount at ${System.currentTimeMillis()}")
@@ -7889,6 +7919,38 @@ internal fun EventsPanelTabs(
     // Pre-compute selection states (stable Boolean values)
     val isEventsSelected = selectedTab == "events"
     val isDueSelected = selectedTab == "due"
+
+    if (doneCount != null) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.Bottom,
+            modifier = modifier
+        ) {
+            key("due") {
+                EventsPanelTabButton(
+                    label = "Due",
+                    count = dueCount,
+                    isSelected = selectedTab != "done",
+                    tabShape = tabShape,
+                    onClick = { onTabSelected("due") },
+                    width = if (large) 104.dp else 87.dp,
+                    large = large
+                )
+            }
+            key("done") {
+                EventsPanelTabButton(
+                    label = "Done",
+                    count = doneCount,
+                    isSelected = selectedTab == "done",
+                    tabShape = tabShape,
+                    onClick = { onTabSelected("done") },
+                    width = if (large) 104.dp else 87.dp,
+                    large = large
+                )
+            }
+        }
+        return
+    }
 
     Row(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -8059,3 +8121,79 @@ private fun CalendarMarks(
 private suspend fun hasBooxNotesStorage(): Boolean = withContext(Dispatchers.IO) {
     runCatching { java.io.File(com.boox.day.booxnotes.BooxNative.KSYNC_BASE_PATH, "document").isDirectory }.getOrDefault(false)
 }
+
+/**
+ * The Done tab (Dec 2026): the tasks ticked off on the selected day's page, in page order. A tap
+ * opens the task on its page, like a due task.
+ */
+@Composable
+internal fun DoneTasksList(
+    tasks: List<Task>,
+    ready: Boolean,
+    onClick: (Task) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (!ready) {
+        Spacer(modifier)
+        return
+    }
+    if (tasks.isEmpty()) {
+        Box(modifier, contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = null,
+                    modifier = Modifier.size(32.dp),
+                    tint = EInkTheme.Colors.gray
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Nothing done yet",
+                    fontSize = EInkTheme.Typography.bodyMedium,
+                    color = EInkTheme.Colors.gray
+                )
+            }
+        }
+        return
+    }
+    Column(modifier.verticalScroll(rememberScrollState())) {
+        tasks.forEach { task ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .noRippleClickable { onClick(task) }
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = "Done",
+                    modifier = Modifier.size(18.dp),
+                    tint = EInkTheme.Colors.primary
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = doneTaskText(task),
+                    modifier = Modifier.weight(1f),
+                    fontSize = EInkTheme.Typography.bodyMedium,
+                    color = EInkTheme.Colors.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "Go to task",
+                    modifier = Modifier.size(22.dp),
+                    tint = EInkTheme.Colors.darkGray
+                )
+            }
+            Divider(color = EInkTheme.EventsPanel.rowDividerColor, thickness = EInkTheme.EventsPanel.rowDividerThickness)
+        }
+    }
+}
+
+/** What a done task says: its typed, converted or recognised text, else where it is on the page. */
+internal fun doneTaskText(task: Task): String =
+    listOf(task.typedText, task.convertedText, task.recognizedText)
+        .firstOrNull { !it.isNullOrBlank() }?.trim()
+        ?: "Handwritten task (row ${task.rowIndex + 1})"

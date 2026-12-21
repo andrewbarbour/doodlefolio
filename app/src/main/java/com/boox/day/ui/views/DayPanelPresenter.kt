@@ -26,6 +26,9 @@ internal class DayPanelState(
     val dueTasksData: DueTasksData,
     val eventsReady: Boolean,
     val dueTasksReady: Boolean,
+    /** Tasks ticked off on the selected day (the Done tab, Dec 2026). */
+    val doneTasks: List<com.boox.day.data.db.Task>,
+    val doneTasksReady: Boolean,
     val eventToNoteLinks: Map<String, String>,
     val eventNoteCounts: Map<String, Int>,
     val eventsWithAttention: Set<String>,
@@ -55,6 +58,11 @@ internal fun rememberDayPanelState(
     var dueResult by remember { mutableStateOf<DueTasksData?>(null) }
     LaunchedEffect(selectedDate, dueFlowToday) {
         eventsViewModel.getDueTasksForDate(selectedDate).collect { dueResult = it }
+    }
+
+    var doneResult by remember { mutableStateOf<List<com.boox.day.data.db.Task>?>(null) }
+    LaunchedEffect(selectedDate) {
+        eventsViewModel.getDoneTasksForDate(selectedDate).collect { doneResult = it }
     }
 
     var eventToNoteLinks by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -93,6 +101,8 @@ internal fun rememberDayPanelState(
         dueTasksData = dueResult ?: DueTasksData.EMPTY,
         eventsReady = eventResult != null,
         dueTasksReady = dueResult != null,
+        doneTasks = doneResult.orEmpty(),
+        doneTasksReady = doneResult != null,
         eventToNoteLinks = eventToNoteLinks,
         eventNoteCounts = eventNoteCounts,
         eventsWithAttention = eventsWithAttention,

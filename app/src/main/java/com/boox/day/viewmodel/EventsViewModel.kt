@@ -12,6 +12,7 @@ import com.boox.day.data.db.DueTasksData
 import com.boox.day.data.db.LocalEvent
 import com.boox.day.data.db.LocalEventRepository
 import com.boox.day.data.db.SyncStatus
+import com.boox.day.data.db.Task
 import com.boox.day.data.db.TaskRepository
 import com.boox.day.data.db.shownEventDaysInMonth
 import com.boox.day.data.model.ProviderId
@@ -1651,6 +1652,11 @@ class EventsViewModel(application: Application) : AndroidViewModel(application) 
      */
     fun getDueTaskCount(dayId: String): Flow<Int> =
         getDueTasksForDate(dayId).map { it.totalCount }
+
+    /** The tasks ticked off on [dayId]'s page (the Done tab, Dec 2026). */
+    fun getDoneTasksForDate(dayId: String): Flow<List<Task>> = taskRepository.getDoneTasksOnDateFlow(dayId)
+
+    fun getDoneTaskCount(dayId: String): Flow<Int> = getDoneTasksForDate(dayId).map { it.size }
 }
 
 /**

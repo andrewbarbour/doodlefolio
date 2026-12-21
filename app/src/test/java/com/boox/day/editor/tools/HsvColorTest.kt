@@ -10,7 +10,7 @@ class HsvColorTest {
     @Test
     fun everyPaletteColourSurvivesTheRoundTrip() {
         // Area and slider show a colour as HSV; Apply must give back exactly the colour shown
-        val colours = BuiltInPalettes.all.flatMap { it.colors } + FavouriteColors.defaults
+        val colours = BuiltInPalettes.all.flatMap { it.colors } + listOf(InkColors.BLACK, InkColors.BLUE, InkColors.RED, InkColors.GREEN, InkColors.PURPLE)
         for (c in colours) assertEquals(c.name, c.argb, HsvColor.of(c.argb).toArgb())
     }
 

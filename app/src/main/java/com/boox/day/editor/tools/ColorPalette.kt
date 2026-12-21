@@ -33,8 +33,8 @@ object BuiltInPalettes {
         name = "Everyday",
         description = "Standard writing colours",
         colors = listOf(
-            FavouriteColors.BLACK, FavouriteColors.BLUE, FavouriteColors.RED, FavouriteColors.GREEN,
-            FavouriteColors.PURPLE, c("Orange", 0xFFD35400), c("Teal", 0xFF00796B), c("Brown", 0xFF7B4B2A),
+            InkColors.BLACK, InkColors.BLUE, InkColors.RED, InkColors.GREEN,
+            InkColors.PURPLE, c("Orange", 0xFFD35400), c("Teal", 0xFF00796B), c("Brown", 0xFF7B4B2A),
         )
     )
 
@@ -119,11 +119,11 @@ object BuiltInPalettes {
     fun byId(id: String?): ColorPalette = all.firstOrNull { it.id == id } ?: default
 
     /**
-     * The name of [color] (opacity aside): from [preferred] first, then the favourites, then any
+     * The name of [color] (opacity aside): from [preferred] first, then any
      * built-in palette; else its hex code.
      */
     fun nameOf(color: Int, preferred: ColorPalette? = null): String =
-        (listOfNotNull(preferred?.colors, FavouriteColors.defaults) + all.map { it.colors })
-            .firstNotNullOfOrNull { FavouriteColors.matching(color, it) }?.name
+        (listOfNotNull(preferred?.colors) + all.map { it.colors })
+            .firstNotNullOfOrNull { InkColors.matching(color, it) }?.name
             ?: "#%06X".format(color and 0xFFFFFF)
 }

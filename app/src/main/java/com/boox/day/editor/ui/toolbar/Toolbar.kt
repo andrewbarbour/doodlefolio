@@ -1253,9 +1253,13 @@ fun SharedToolbar(
                     val setting = currentPenSetting ?: return@colorTools
                     var isStrokeMenuOpen by remember { mutableStateOf(false) }
                     var isPickerOpen by remember { mutableStateOf(false) }
-                    // The tool's own palette (stage 6), saved with its settings: switching tools shows
-                    // that tool's. The quick swatches show all its colours (owner, 20 Dec 2026).
-                    val palette = com.boox.day.editor.tools.BuiltInPalettes.byId(setting.paletteId)
+                    // The tool's palette (stage 6), saved with its settings: switching tools shows that
+                    // tool's. The quick swatches show all its colours (owner, 20 Dec 2026). Each tool may
+                    // have one palette of its own (stage 8), kept in CustomPaletteStore.
+                    val pen = activeState.pen
+                    var ownRevision by remember { mutableStateOf(0) }
+                    val ownPalette = remember(pen, ownRevision) { com.boox.day.data.datastore.CustomPaletteStore.load(context, pen) }
+                    val palette = com.boox.day.editor.tools.ToolPalettes.resolve(pen, setting.paletteId, ownPalette)
                     val pickColor: (Int) -> Unit = { argb ->
                         onChangeStrokeSetting(activeState.pen.penName, setting.copy(color = argb))
                     }
@@ -1275,7 +1279,7 @@ fun SharedToolbar(
                                 currentColor = setting.color,
                                 onPick = pickColor,
                                 onMoreColors = openPicker,
-                                favourites = palette.colors
+                                colors = palette.colors
                             )
                         } else {
                             ColorSwatchButton(
@@ -1283,7 +1287,7 @@ fun SharedToolbar(
                                 onPick = pickColor,
                                 onMoreColors = openPicker,
                                 onOpenChange = { activeState.isDrawing = !it },
-                                favourites = palette.colors
+                                colors = palette.colors
                             )
                         }
                         if (isPickerOpen) {
@@ -1291,7 +1295,34 @@ fun SharedToolbar(
                                 currentColor = setting.color,
                                 toolName = com.boox.day.editor.tools.DrawingTools.forPen(activeState.pen).label,
                                 palette = palette,
-                                palettes = com.boox.day.editor.tools.ToolPalettes.orderedFor(activeState.pen),
+                                palettes = com.boox.day.editor.tools.ToolPalettes.listFor(pen, ownPalette),
+                                own = OwnPaletteActions(
+                                    name = com.boox.day.editor.tools.CustomPalettes.nameFor(pen),
+                                    exists = ownPalette != null,
+                                    // Made from a palette and chosen; the tool keeps its colour
+                                    onMake = { from ->
+                                        val made = com.boox.day.editor.tools.CustomPalettes.create(pen, from)
+                                        com.boox.day.data.datastore.CustomPaletteStore.save(context, pen, made)
+                                        ownRevision++
+                                        onChangeStrokeSetting(pen.penName, setting.copy(paletteId = made.id))
+                                    },
+                                    // A colour changed: if the tool was using it, the tool takes the new one
+                                    onEditColor = { index, argb ->
+                                        ownPalette?.let { own ->
+                                            val edited = com.boox.day.editor.tools.CustomPalettes.withColor(pen, own, index, argb)
+                                            com.boox.day.data.datastore.CustomPaletteStore.save(context, pen, edited)
+                                            ownRevision++
+                                            val old = own.colors.getOrNull(index)?.argb
+                                            if (old != null && com.boox.day.editor.tools.InkColors.sameColor(old, setting.color)) pickColor(argb)
+                                        }
+                                    },
+                                    // Gone: the tool goes back to its default palette, keeping its colour
+                                    onDelete = {
+                                        com.boox.day.data.datastore.CustomPaletteStore.delete(context, pen)
+                                        ownRevision++
+                                        onChangeStrokeSetting(pen.penName, setting.copy(paletteId = com.boox.day.editor.tools.ToolPalettes.defaultFor(pen).id))
+                                    },
+                                ),
                                 // Only the palette changes: the tool keeps its colour
                                 onPaletteChange = {
                                     onChangeStrokeSetting(activeState.pen.penName, setting.copy(paletteId = it.id))
@@ -1383,8 +1414,8 @@ fun SharedToolbar(
 
                 val regularBarWidth = with(LocalDensity.current) { context.resources.displayMetrics.widthPixels.toDp() }
                 // Favourite colours off BOOX (Dec 2026); BOOX keeps the pen size & colour indicator
-                val showFavouriteColors = !com.boox.day.booxnotes.BooxNotesAccess.onThisTablet
-                val regularColors: ColorTools? = if (isCompactToolbar || !showFavouriteColors) null else {
+                val showInkColors = !com.boox.day.booxnotes.BooxNotesAccess.onThisTablet
+                val regularColors: ColorTools? = if (isCompactToolbar || !showInkColors) null else {
                     regularColorTools(
                         barWidth = regularBarWidth,
                         hasPageNav = activeState.dayDate != null,
@@ -1968,7 +1999,7 @@ fun SharedToolbar(
                         barWidth = barWidth,
                         hasPageNav = hasPageNav,
                         hasPenSettings = currentPenSetting != null,
-                        swatches = showFavouriteColors
+                        swatches = showInkColors
                     )
                 } else {
                     CompactToolbarFit.ALL

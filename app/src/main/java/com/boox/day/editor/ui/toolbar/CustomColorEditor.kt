@@ -66,7 +66,8 @@ import kotlin.math.roundToInt
  *
  * Cancel and Apply sit at the top, clear of the on-screen keyboard. Apply gives [onApply] the
  * proposed colour, opaque (the tool keeps its own opacity); it is off while the hex field holds no
- * valid colour. Cancel changes nothing. A custom colour is not added to the favourites.
+ * valid colour. Cancel changes nothing. [title], [subtitle]: what is being edited (a one-off colour,
+ * or a colour of the tool's own palette, stage 8).
  * [initialText]: for tests, the hex field's text to start with.
  */
 @Composable
@@ -77,6 +78,8 @@ fun CustomColorEditor(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
     initialText: String? = null,
+    title: String = "Custom colour",
+    subtitle: String = "$toolName colour",
 ) {
     val start = remember { initialColor or (0xFF shl 24) }
     var hsv by remember { mutableStateOf(HsvColor.of(initialText?.let(HexColor::parse) ?: start)) }
@@ -111,9 +114,9 @@ fun CustomColorEditor(
                 contentAlignment = Alignment.CenterStart
             ) { Text("Cancel", fontSize = 15.sp, color = EDITOR_INK) }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Custom colour", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = EDITOR_INK,
+                Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = EDITOR_INK,
                     modifier = Modifier.semantics { heading() })
-                Text("$toolName colour", fontSize = 12.sp, color = EDITOR_MUTED)
+                Text(subtitle, fontSize = 12.sp, color = EDITOR_MUTED, maxLines = 1)
             }
             val enabled = proposed != null
             Box(

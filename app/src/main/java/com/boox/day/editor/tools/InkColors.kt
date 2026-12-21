@@ -4,22 +4,20 @@ package com.boox.day.editor.tools
 data class NamedColor(val name: String, val argb: Int)
 
 /**
- * The favourite colours on the toolbar (Dec 2026, colour picker redesign stage 3): one set shared
- * by every drawing tool. A tap gives the tool in hand that colour; its strokes already on the page
- * keep theirs. Fixed for now: choosing and saving your own favourites comes in a later stage.
+ * Colour helpers for the colour tools, and the five writing colours Everyday starts with (once the
+ * shared favourites of stage 3; since stage 8 there are no favourites: each tool has its palettes,
+ * and can make one of its own, owner, 20 Dec 2026).
  */
-object FavouriteColors {
+object InkColors {
     val BLACK = NamedColor("Black", 0xFF202124.toInt())
     val BLUE = NamedColor("Blue", 0xFF2459C4.toInt())
     val RED = NamedColor("Red", 0xFFC43D43.toInt())
     val GREEN = NamedColor("Green", 0xFF27865B.toInt())
     val PURPLE = NamedColor("Purple", 0xFF9454B5.toInt())
 
-    val defaults: List<NamedColor> = listOf(BLACK, BLUE, RED, GREEN, PURPLE)
-
-    /** The favourite a tool's colour is, if any: opacity aside, the same red, green and blue. */
-    fun matching(color: Int, favourites: List<NamedColor> = defaults): NamedColor? =
-        favourites.firstOrNull { sameColor(it.argb, color) }
+    /** The colour of [colors] a tool's colour is, if any: opacity aside, the same red, green and blue. */
+    fun matching(color: Int, colors: List<NamedColor>): NamedColor? =
+        colors.firstOrNull { sameColor(it.argb, color) }
 
     fun sameColor(a: Int, b: Int): Boolean = (a and 0xFFFFFF) == (b and 0xFFFFFF)
 

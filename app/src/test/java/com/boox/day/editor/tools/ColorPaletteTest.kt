@@ -39,10 +39,10 @@ class ColorPaletteTest {
     fun theColoursSuitWhatEachPaletteIsFor() {
         // Writing palettes read well on white; highlighter colours are light enough to write through
         for (palette in listOf(BuiltInPalettes.EVERYDAY, BuiltInPalettes.PROFESSIONAL)) {
-            for (color in palette.colors) assertFalse("${palette.name} ${color.name}", FavouriteColors.isLight(color.argb))
+            for (color in palette.colors) assertFalse("${palette.name} ${color.name}", InkColors.isLight(color.argb))
         }
-        for (color in BuiltInPalettes.HIGHLIGHTER.colors) assertTrue(color.name, FavouriteColors.isLight(color.argb))
-        assertTrue(BuiltInPalettes.EVERYDAY.colors.containsAll(FavouriteColors.defaults))
+        for (color in BuiltInPalettes.HIGHLIGHTER.colors) assertTrue(color.name, InkColors.isLight(color.argb))
+        assertTrue(BuiltInPalettes.EVERYDAY.colors.containsAll(listOf(InkColors.BLACK, InkColors.BLUE, InkColors.RED, InkColors.GREEN, InkColors.PURPLE)))
         val greys = BuiltInPalettes.MONOCHROME.colors.map { it.argb }
         assertTrue(greys.all { ((it shr 16) and 0xFF) - (it and 0xFF) in -3..3 })  // no hue
         assertTrue(0xFFFFFFFF.toInt() in greys && 0xFF000000.toInt() in greys)
@@ -54,8 +54,8 @@ class ColorPaletteTest {
             assertEquals(palette.id, ColorPalette.SIZE, palette.colors.size)
             assertEquals(palette.id, ColorPalette.SIZE, palette.colors.map { it.argb and 0xFFFFFF }.toSet().size)
         }
-        // Everyday starts with the favourites, so the toolbar begins as it did
-        assertEquals(FavouriteColors.defaults, BuiltInPalettes.EVERYDAY.colors.take(5))
+        // Everyday starts with the five writing colours, so the toolbar begins as it did
+        assertEquals(listOf(InkColors.BLACK, InkColors.BLUE, InkColors.RED, InkColors.GREEN, InkColors.PURPLE), BuiltInPalettes.EVERYDAY.colors.take(5))
     }
     @Test
     fun anUnknownIdGivesEveryday() {
@@ -66,7 +66,7 @@ class ColorPaletteTest {
 
     @Test
     fun aColourIsNamedFromTheChosenPaletteFirst() {
-        assertEquals("Blue", BuiltInPalettes.nameOf(FavouriteColors.BLUE.argb))
+        assertEquals("Blue", BuiltInPalettes.nameOf(InkColors.BLUE.argb))
         assertEquals("Teal", BuiltInPalettes.nameOf(0xFF00796B.toInt()))
         assertEquals("Yellow", BuiltInPalettes.nameOf(0xFFFFEB3B.toInt()))
         assertEquals("Sage", BuiltInPalettes.nameOf(0xFF7D8F69.toInt(), BuiltInPalettes.EARTH_TONES))

@@ -63,7 +63,7 @@ class ToolPalettesTest {
 
     @Test
     fun choosingAPaletteKeepsTheToolsColour() {
-        val pen = ToolDefaults.settings.getValue("BALLPEN").copy(color = FavouriteColors.BLUE.argb, opacity = 0.6f)
+        val pen = ToolDefaults.settings.getValue("BALLPEN").copy(color = InkColors.BLUE.argb, opacity = 0.6f)
         val changed = pen.copy(paletteId = BuiltInPalettes.VIBRANT.id)  // what the picker saves
         assertEquals(pen.color, changed.color)
         assertEquals(pen.opacity, changed.opacity)

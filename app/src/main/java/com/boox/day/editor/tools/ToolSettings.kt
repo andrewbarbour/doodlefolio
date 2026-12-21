@@ -83,8 +83,20 @@ object ToolPalettes {
         return preferred + BuiltInPalettes.all.filterNot { it in preferred }
     }
 
-    /** The palette [pen] starts with: the first in its order. */
+    /** What [pen]'s picker lists: its own palette [custom], if it has one, first (stage 8), then [orderedFor]. */
+    fun listFor(pen: Pen, custom: ColorPalette?): List<ColorPalette> = listOfNotNull(custom) + orderedFor(pen)
+
+    /** The palette a tool starts with: the first built-in one in its order. */
     fun defaultFor(pen: Pen): ColorPalette = orderedFor(pen).first()
+
+    /**
+     * The palette [pen] shows for its saved [paletteId]: its own palette [custom] when chosen, a
+     * built-in one by id, else (its own palette deleted, or an id from a newer version) its default.
+     */
+    fun resolve(pen: Pen, paletteId: String, custom: ColorPalette?): ColorPalette = when {
+        custom != null && paletteId == custom.id -> custom
+        else -> BuiltInPalettes.all.firstOrNull { it.id == paletteId } ?: defaultFor(pen)
+    }
 }
 
 /**

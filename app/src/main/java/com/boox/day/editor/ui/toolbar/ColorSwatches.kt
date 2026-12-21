@@ -30,17 +30,18 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import com.boox.day.editor.tools.FavouriteColors
+import com.boox.day.editor.tools.BuiltInPalettes
+import com.boox.day.editor.tools.InkColors
 import com.boox.day.editor.tools.NamedColor
 import com.boox.day.ui.noRippleClickable
 import com.boox.day.ui.theme.EInkTheme
 
 /**
- * Favourite colours on the toolbar (Dec 2026, colour picker redesign stage 3): a row of round
- * swatches, one tap each, and a colour wheel after them for more colours. The tool in hand's colour
- * has a ring around it; a colour that is not a favourite rings the wheel instead, with that colour
- * in its centre. Light colours get a grey outline so they show on the white bar. The toolbar passes
- * the tool's palette, all its colours, as [favourites] (owner, 20 Dec 2026).
+ * Quick colours on the toolbar (Dec 2026, colour picker redesign stage 3): a row of round swatches,
+ * one tap each, and a colour wheel after them for more colours. The toolbar passes the tool's
+ * palette, all eight colours, as [colors] (owner, 20 Dec 2026). The tool in hand's colour has a ring
+ * around it; a colour not in the row rings the wheel instead, with that colour in its centre. Light
+ * colours get a grey outline so they show on the white bar.
  */
 @Composable
 fun ColorSwatchRow(
@@ -48,12 +49,12 @@ fun ColorSwatchRow(
     onPick: (Int) -> Unit,
     onMoreColors: () -> Unit,
     modifier: Modifier = Modifier,
-    favourites: List<NamedColor> = FavouriteColors.defaults,
+    colors: List<NamedColor> = BuiltInPalettes.EVERYDAY.colors,
     target: Dp = SWATCH_TARGET,
 ) {
-    val current = FavouriteColors.matching(currentColor, favourites)
+    val current = InkColors.matching(currentColor, colors)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        for (color in favourites) {
+        for (color in colors) {
             Swatch(color, selected = color == current, target = target) { onPick(color.argb) }
         }
         MoreColors(currentColor, custom = current == null, target = target, onClick = onMoreColors)
@@ -64,7 +65,7 @@ fun ColorSwatchRow(
 fun colorSwatchRowWidth(count: Int = com.boox.day.editor.tools.ColorPalette.SIZE, target: Dp = SWATCH_TARGET): Dp = target * (count + 1)
 
 /**
- * The favourites folded into one button, for a bar with no room for the row: the tool's colour,
+ * The quick colours folded into one button, for a bar with no room for the row: the tool's colour,
  * which opens the row under it. A pick there closes it.
  */
 @Composable
@@ -74,7 +75,7 @@ fun ColorSwatchButton(
     onMoreColors: () -> Unit,
     onOpenChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    favourites: List<NamedColor> = FavouriteColors.defaults,
+    colors: List<NamedColor> = BuiltInPalettes.EVERYDAY.colors,
 ) {
     var open by remember { mutableStateOf(false) }
     fun setOpen(value: Boolean) { open = value; onOpenChange(value) }
@@ -97,7 +98,7 @@ fun ColorSwatchButton(
             ) {
                 ColorSwatchRow(
                     currentColor = currentColor,
-                    favourites = favourites,
+                    colors = colors,
                     onPick = { setOpen(false); onPick(it) },
                     onMoreColors = { setOpen(false); onMoreColors() },
                     modifier = Modifier
@@ -149,7 +150,7 @@ private fun MoreColors(currentColor: Int, custom: Boolean, target: Dp, onClick: 
             drawCircle(Color.White, r * 0.58f)
             if (custom) {
                 drawCircle(Color(currentColor).copy(alpha = 1f), r * 0.42f)
-                if (FavouriteColors.isLight(currentColor)) drawCircle(OUTLINE, r * 0.42f, style = Stroke(1.dp.toPx()))
+                if (InkColors.isLight(currentColor)) drawCircle(OUTLINE, r * 0.42f, style = Stroke(1.dp.toPx()))
             }
         }
     }
@@ -160,7 +161,7 @@ internal fun DrawScope.swatchCircle(argb: Int, ring: Boolean, diameter: Dp = SWA
     val r = diameter.toPx() / 2
     if (ring) drawCircle(RING, r + RING_GAP.toPx(), style = Stroke(RING_WIDTH.toPx()))
     drawCircle(Color(argb).copy(alpha = 1f), r)
-    if (FavouriteColors.isLight(argb)) drawCircle(OUTLINE, r, style = Stroke(1.dp.toPx()))
+    if (InkColors.isLight(argb)) drawCircle(OUTLINE, r, style = Stroke(1.dp.toPx()))
 }
 
 /** Each swatch's touch area: 36 dp, a comfortable stylus target that keeps the row compact. */

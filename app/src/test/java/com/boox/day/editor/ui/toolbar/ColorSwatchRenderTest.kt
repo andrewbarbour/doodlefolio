@@ -22,7 +22,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.boox.day.editor.tools.FavouriteColors
+import com.boox.day.editor.tools.InkColors
 import com.boox.day.editor.tools.NamedColor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,20 +46,20 @@ class ColorSwatchRenderTest {
 
     @Test
     fun theRowIsAPalettesEightColoursAndTheWheelInOneLine() {
-        val (bounds, _) = render("favourites-blue") {
-            ColorSwatchRow(currentColor = FavouriteColors.BLUE.argb, onPick = {}, onMoreColors = {}, favourites = com.boox.day.editor.tools.BuiltInPalettes.EVERYDAY.colors, modifier = it)
+        val (bounds, _) = render("everyday-blue") {
+            ColorSwatchRow(currentColor = InkColors.BLUE.argb, onPick = {}, onMoreColors = {}, colors = com.boox.day.editor.tools.BuiltInPalettes.EVERYDAY.colors, modifier = it)
         }
         assertEquals(324f, bounds.width / SCALE)
         assertEquals(36f, bounds.height / SCALE)
     }
 
     @Test
-    fun aColourThatIsNoFavouriteShowsInTheWheel() {
+    fun aColourNotInTheRowShowsInTheWheel() {
         val (_, image) = render("custom-yellow") {
             ColorSwatchRow(currentColor = 0xFFFFEB3B.toInt(), onPick = {}, onMoreColors = {}, modifier = it)
         }
-        // The wheel is the sixth target: its centre carries the tool's yellow
-        val centre = image.getPixel(((5 * 36 + 18) * SCALE).toInt(), (18 * SCALE).toInt())
+        // The wheel is the ninth target, after Everyday's eight: its centre carries the tool's yellow
+        val centre = image.getPixel(((8 * 36 + 18) * SCALE).toInt(), (18 * SCALE).toInt())
         assertEquals(0xFFFFEB3B.toInt(), centre)
     }
 
@@ -67,7 +67,7 @@ class ColorSwatchRenderTest {
     fun whiteAndLightSwatchesHaveAnOutline() {
         val light = listOf(NamedColor("White", 0xFFFFFFFF.toInt()), NamedColor("Yellow", 0xFFFFEB3B.toInt()))
         val (_, image) = render("light-colours") {
-            ColorSwatchRow(currentColor = 0xFF000000.toInt(), onPick = {}, onMoreColors = {}, favourites = light, modifier = it)
+            ColorSwatchRow(currentColor = 0xFF000000.toInt(), onPick = {}, onMoreColors = {}, colors = light, modifier = it)
         }
         // The white swatch's edge, 12 dp out from its centre, is grey, not white
         val y = (18 * SCALE).toInt()
@@ -80,7 +80,7 @@ class ColorSwatchRenderTest {
         val earth = com.boox.day.editor.tools.BuiltInPalettes.EARTH_TONES
         val terracotta = earth.colors[2].argb
         val (bounds, image) = render("earth-tones-terracotta") {
-            ColorSwatchRow(currentColor = terracotta, onPick = {}, onMoreColors = {}, favourites = earth.colors, modifier = it)
+            ColorSwatchRow(currentColor = terracotta, onPick = {}, onMoreColors = {}, colors = earth.colors, modifier = it)
         }
         assertEquals(324f, bounds.width / SCALE)
         // The third swatch is terracotta, ringed: its centre has that colour
@@ -90,7 +90,7 @@ class ColorSwatchRenderTest {
     @Test
     fun theFoldedButtonIsOneToolbarButton() {
         val (bounds, _) = render("button") {
-            ColorSwatchButton(currentColor = FavouriteColors.RED.argb, onPick = {}, onMoreColors = {}, onOpenChange = {}, modifier = it)
+            ColorSwatchButton(currentColor = InkColors.RED.argb, onPick = {}, onMoreColors = {}, onOpenChange = {}, modifier = it)
         }
         assertEquals(44f, bounds.width / SCALE)
     }

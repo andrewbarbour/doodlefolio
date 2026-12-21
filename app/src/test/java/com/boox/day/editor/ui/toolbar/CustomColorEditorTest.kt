@@ -19,7 +19,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.boox.day.editor.tools.FavouriteColors
+import com.boox.day.editor.tools.InkColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -42,7 +42,7 @@ class CustomColorEditorTest {
 
     @Test
     fun itOpensOnTheToolsColourAndFitsThePickersWidth() {
-        val blue = FavouriteColors.BLUE.argb
+        val blue = InkColors.BLUE.argb
         val (bounds, image) = render("editor-blue", blue)
         assertEquals(PANEL_WIDTH.value, bounds.width)
         assertTrue("height ${bounds.height}", bounds.height <= 420f)
@@ -55,16 +55,16 @@ class CustomColorEditorTest {
 
     @Test
     fun anInvalidHexCodeTurnsApplyOff() {
-        val (_, image) = render("editor-invalid", FavouriteColors.RED.argb, text = "#12")
+        val (_, image) = render("editor-invalid", InkColors.RED.argb, text = "#12")
         assertEquals(0xFFB0B0B0.toInt(), image.getPixel(APPLY_X, APPLY_Y))
         // The new colour stays the last valid one
-        assertEquals(FavouriteColors.RED.argb, image.getPixel(NEW_X, PREVIEW_Y))
+        assertEquals(InkColors.RED.argb, image.getPixel(NEW_X, PREVIEW_Y))
     }
 
     @Test
     fun aTypedColourMovesTheAreaAndTheSlider() {
         // Typed green: the area takes green's hue, so its bright, saturated side is green (away from the handle)
-        val (bounds, image) = render("editor-typed-green", FavouriteColors.BLUE.argb, text = "#00FF00")
+        val (bounds, image) = render("editor-typed-green", InkColors.BLUE.argb, text = "#00FF00")
         assertEquals(0xFF00FF00.toInt(), image.getPixel(NEW_X, PREVIEW_Y))
         val corner = image.getPixel((bounds.right - 14 - 60).toInt(), AREA_TOP + 20)
         val (r, g, b) = Triple(corner shr 16 and 0xFF, corner shr 8 and 0xFF, corner and 0xFF)

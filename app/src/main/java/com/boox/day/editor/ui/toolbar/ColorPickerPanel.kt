@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import com.boox.day.editor.tools.FavouriteColors
+import com.boox.day.editor.tools.InkColors
 import com.boox.day.editor.tools.NamedColor
 import com.boox.day.editor.tools.BuiltInPalettes
 import com.boox.day.editor.tools.ColorPalette
@@ -57,12 +57,28 @@ import com.boox.day.ui.noRippleClickable
 
 
 /**
- * The colour picker (Dec 2026, colour picker redesign stages 4 and 5): a small panel anchored to the
- * colour wheel, in four parts: the colour in use, the favourites, the palette (with a selector for
- * the built-in palettes) and (reserved for the next step) a custom colour. A pick changes the tool
- * in hand at once and the panel stays open, so the colour in use shows the change; changing palette
- * changes only the swatches; the palettes are listed in [palettes] order, the tool's likeliest first
- * (stage 6). It closes with × or a tap outside, which is not drawn on the page.
+ * What the picker can do with the tool's own palette (Dec 2026, colour picker redesign stage 8):
+ * each tool may have one, made from a palette and edited colour by colour. [name]: "My Pen".
+ * [exists]: whether the tool has one yet (making another replaces it). [onMake]: make it from a
+ * palette's colours and choose it. [onEditColor]: give colour number [Int] a new colour.
+ * [onDelete]: remove it; the tool goes back to its default palette.
+ */
+class OwnPaletteActions(
+    val name: String,
+    val exists: Boolean,
+    val onMake: (ColorPalette) -> Unit,
+    val onEditColor: (Int, Int) -> Unit,
+    val onDelete: () -> Unit,
+)
+
+/**
+ * The colour picker (Dec 2026, colour picker redesign stages 4 to 8): a small panel anchored to the
+ * colour wheel: the colour in use, the palette (with a selector for the tool's palettes, its own
+ * first), the tool's own palette's actions and a custom colour. A pick changes the tool in hand at
+ * once and the panel stays open, so the colour in use shows the change; changing palette changes
+ * only the swatches; the palettes are listed in [palettes] order. It closes with × or a tap outside,
+ * which is not drawn on the page. The custom colour editor (stage 7) opens in its place, for a
+ * one-off colour or one of the own palette's colours.
  */
 @Composable
 fun ColorPickerPopup(
@@ -74,6 +90,7 @@ fun ColorPickerPopup(
     onPenWidth: () -> Unit,
     onDismiss: () -> Unit,
     palettes: List<ColorPalette> = BuiltInPalettes.all,
+    own: OwnPaletteActions? = null,
 ) {
     val density = LocalDensity.current
     val position = with(density) { AnchoredPanelPosition(margin = 8.dp.roundToPx(), gap = 6.dp.roundToPx()) }
@@ -82,23 +99,39 @@ fun ColorPickerPopup(
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)
     ) {
-        // The custom colour editor takes the panel's place (stage 7); Apply and Cancel bring it back
-        var editing by remember { mutableStateOf(false) }
-        if (editing) {
-            CustomColorEditor(
+        // Which colour the editor is open for: ONE_OFF, or a colour of the tool's own palette
+        var editorFor by remember { mutableStateOf<Int?>(null) }
+        var editingOwn by remember { mutableStateOf(false) }
+        val slot = editorFor
+        when {
+            slot == ONE_OFF -> CustomColorEditor(
                 initialColor = currentColor,
                 toolName = toolName,
-                onApply = { onPick(it); editing = false },
-                onCancel = { editing = false }
+                onApply = { onPick(it); editorFor = null },
+                onCancel = { editorFor = null }
             )
-        } else {
-            ColorPickerPanel(
+            slot != null && own != null && slot in palette.colors.indices -> CustomColorEditor(
+                initialColor = palette.colors[slot].argb,
+                toolName = toolName,
+                title = "Edit colour",
+                subtitle = "Colour ${slot + 1} of ${own.name}",
+                onApply = { own.onEditColor(slot, it); editorFor = null },
+                onCancel = { editorFor = null }
+            )
+            else -> ColorPickerPanel(
                 currentColor, toolName, palette, onPaletteChange, onPick, onPenWidth, onDismiss,
-                palettes = palettes, onCustomColor = { editing = true }
+                palettes = palettes,
+                onCustomColor = { editorFor = ONE_OFF },
+                own = own,
+                editingOwn = editingOwn && !palette.builtIn,
+                onEditingOwnChange = { editingOwn = it },
+                onEditOwnColor = { editorFor = it },
             )
         }
     }
 }
+
+private const val ONE_OFF = -1
 
 @Composable
 fun ColorPickerPanel(
@@ -112,6 +145,10 @@ fun ColorPickerPanel(
     modifier: Modifier = Modifier,
     palettes: List<ColorPalette> = BuiltInPalettes.all,
     onCustomColor: (() -> Unit)? = null,
+    own: OwnPaletteActions? = null,
+    editingOwn: Boolean = false,
+    onEditingOwnChange: (Boolean) -> Unit = {},
+    onEditOwnColor: (Int) -> Unit = {},
 ) {
     val shape = RoundedCornerShape(12.dp)
     Column(
@@ -137,53 +174,108 @@ fun ColorPickerPanel(
             ) { Text("✕", fontSize = 20.sp, color = INK) }
         }
 
-        // 2. Favourites
-        SectionTitle("Favourites")
-        SwatchGrid(FavouriteColors.defaults, currentColor, onPick)
-
-        // 3. The palette: which one, then its colours
+        // 2. The palette: which one, then its colours
         SectionTitle("Palette")
         PaletteSelector(palettes, palette, onPaletteChange)
-        palette.description?.let {
-            Text(it, fontSize = 12.sp, color = MUTED, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        val hint = if (editingOwn) "Tap a colour to change it" else palette.description
+        hint?.let {
+            Text(it, fontSize = 12.sp, color = if (editingOwn) INK else MUTED, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
         }
-        SwatchGrid(palette.colors, currentColor, onPick, columns = PALETTE_COLUMNS)
-
-        // 4. Custom colour: opens the custom colour editor (stage 7)
-        Spacer(Modifier.height(8.dp))
-        val tint = if (onCustomColor != null) INK else MUTED
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .semantics(mergeDescendants = true) { role = Role.Button; if (onCustomColor == null) disabled() }
-                .noRippleClickable { onCustomColor?.invoke() },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Canvas(Modifier.size(SWATCH)) {
-                val r = 15.dp.toPx()
-                drawCircle(tint, r, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))))
-                val arm = 6.dp.toPx()
-                drawLine(tint, Offset(center.x - arm, center.y), Offset(center.x + arm, center.y), 1.5.dp.toPx())
-                drawLine(tint, Offset(center.x, center.y - arm), Offset(center.x, center.y + arm), 1.5.dp.toPx())
-            }
-            Column(Modifier.padding(start = 8.dp)) {
-                Text("Custom colour…", fontSize = 15.sp, color = tint)
-                Text("Mix any colour or type a hex code", fontSize = 12.sp, color = MUTED)
-            }
+        if (editingOwn) {
+            SwatchGrid(palette.colors, currentColor, onPick, columns = PALETTE_COLUMNS, onPickAt = onEditOwnColor, editing = true)
+        } else {
+            SwatchGrid(palette.colors, currentColor, onPick, columns = PALETTE_COLUMNS)
         }
 
-        // Width lives in the pen size & colour menu until the tool settings panel comes
-        Row(
-            Modifier
-                .height(48.dp)
-                .semantics { role = Role.Button }
-                .noRippleClickable(onClick = onPenWidth),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Pen width…", fontSize = 15.sp, color = INK)
+        // 3. The tool's own palette (stage 8): make it from this palette, or edit or delete it
+        own?.let { OwnPaletteRow(it, palette, editingOwn, onEditingOwnChange) }
+
+        // 4. Custom colour: a one-off colour from the custom colour editor (stage 7)
+        if (!editingOwn) {
+            val tint = if (onCustomColor != null) INK else MUTED
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .semantics(mergeDescendants = true) { role = Role.Button; if (onCustomColor == null) disabled() }
+                    .noRippleClickable { onCustomColor?.invoke() },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Canvas(Modifier.size(SWATCH)) {
+                    val r = 15.dp.toPx()
+                    drawCircle(tint, r, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))))
+                    val arm = 6.dp.toPx()
+                    drawLine(tint, Offset(center.x - arm, center.y), Offset(center.x + arm, center.y), 1.5.dp.toPx())
+                    drawLine(tint, Offset(center.x, center.y - arm), Offset(center.x, center.y + arm), 1.5.dp.toPx())
+                }
+                Column(Modifier.padding(start = 8.dp)) {
+                    Text("Custom colour…", fontSize = 15.sp, color = tint)
+                    Text("A one-off colour, not saved in a palette", fontSize = 12.sp, color = MUTED)
+                }
+            }
+
+            // Width lives in the pen size & colour menu until the tool settings panel comes
+            Row(
+                Modifier
+                    .height(48.dp)
+                    .semantics { role = Role.Button }
+                    .noRippleClickable(onClick = onPenWidth),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Pen width…", fontSize = 15.sp, color = INK)
+            }
         }
+    }
+}
+
+/**
+ * The own palette's actions under the swatches. On a built-in palette: make the tool's own from it
+ * (a second tap confirms replacing the one it has). On the own palette: Edit colours, or while
+ * editing, Done and Delete (a second tap confirms).
+ */
+@Composable
+private fun OwnPaletteRow(own: OwnPaletteActions, palette: ColorPalette, editing: Boolean, onEditingChange: (Boolean) -> Unit) {
+    var confirming by remember(palette.id, editing) { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        when {
+            palette.builtIn -> ActionButton(
+                when {
+                    !own.exists -> "Make ${own.name} from this…"
+                    confirming -> "Tap again to replace ${own.name}"
+                    else -> "Replace ${own.name} with this…"
+                },
+                Modifier.weight(1f), strong = confirming
+            ) {
+                if (own.exists && !confirming) confirming = true
+                else { own.onMake(palette); onEditingChange(true) }
+            }
+            !editing -> ActionButton("Edit colours…", Modifier.weight(1f)) { onEditingChange(true) }
+            else -> {
+                ActionButton("Done", Modifier.weight(1f), strong = true) { onEditingChange(false) }
+                ActionButton(if (confirming) "Tap again to delete" else "Delete ${own.name}", Modifier.weight(1.4f), danger = true) {
+                    if (!confirming) confirming = true else { onEditingChange(false); own.onDelete() }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionButton(text: String, modifier: Modifier, strong: Boolean = false, danger: Boolean = false, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    val color = if (danger) DANGER else INK
+    Box(
+        modifier
+            .height(44.dp)
+            .background(if (strong) color else Color.White, shape)
+            .border(1.dp, if (strong) color else CHIP_BORDER, shape)
+            .semantics { role = Role.Button }
+            .noRippleClickable(onClick = onClick)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, fontSize = 14.sp, color = if (strong) Color.White else color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -257,23 +349,39 @@ internal fun PaletteMiniature(palette: ColorPalette, modifier: Modifier = Modifi
         palette.colors.forEachIndexed { i, color ->
             val centre = Offset((i % perRow) * step + d / 2, (i / perRow) * step + d / 2)
             drawCircle(Color(color.argb).copy(alpha = 1f), d / 2, centre)
-            if (FavouriteColors.isLight(color.argb)) drawCircle(CHIP_BORDER, d / 2, centre, style = Stroke(0.75.dp.toPx()))
+            if (InkColors.isLight(color.argb)) drawCircle(CHIP_BORDER, d / 2, centre, style = Stroke(0.75.dp.toPx()))
         }
     }
 }
 
 /**
- * Swatches [columns] to a row, the tool's colour ringed. A palette's eight sit four to a row spread
- * across the panel (owner, 20 Dec 2026); the five favourites, six to a row, keep their 48 dp steps.
+ * Swatches [columns] to a row, spread across the panel (owner, 20 Dec 2026), the tool's colour
+ * ringed. [editing]: the own palette's colours being edited: no ring, and a tap gives [onPickAt]
+ * the colour's number instead of picking it.
  */
 @Composable
-private fun SwatchGrid(colors: List<NamedColor>, currentColor: Int, onPick: (Int) -> Unit, columns: Int = COLUMNS) {
+private fun SwatchGrid(
+    colors: List<NamedColor>,
+    currentColor: Int,
+    onPick: (Int) -> Unit,
+    columns: Int = COLUMNS,
+    onPickAt: ((Int) -> Unit)? = null,
+    editing: Boolean = false,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        for (row in colors.chunked(columns)) {
+        colors.withIndex().chunked(columns).forEach { row ->
             Row(Modifier.width(SWATCH * COLUMNS)) {
-                for (color in row) {
+                for ((index, color) in row) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Swatch(color, FavouriteColors.sameColor(color.argb, currentColor), SWATCH, diameter = 30.dp) { onPick(color.argb) }
+                        val selected = !editing && InkColors.sameColor(color.argb, currentColor)
+                        val shown = if (editing) color.copy(name = "Change ${color.name}") else color
+                        Swatch(shown, selected, SWATCH, diameter = 30.dp) {
+                            if (onPickAt != null) onPickAt(index) else onPick(color.argb)
+                        }
+                        if (editing) Canvas(Modifier.size(SWATCH)) {
+                            // A dashed ring: this colour can be changed
+                            drawCircle(INK, 19.dp.toPx(), style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 4f))))
+                        }
                     }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -314,6 +422,7 @@ val PANEL_WIDTH: Dp = SWATCH * COLUMNS + 20.dp
 private val INK = Color(0xFF202124)
 private val MUTED = Color(0xFF6B6B6B)
 private val PANEL_BORDER = Color(0xFFBDBDBD)
+private val DANGER = Color(0xFFB3261E)
 private val CHIP_BORDER = Color(0xFFD0D0D0)
 /** Room for "Coloured Pencil" at 11 sp and a miniature of 12 colours. */
 private val CHIP_WIDTH: Dp = 92.dp

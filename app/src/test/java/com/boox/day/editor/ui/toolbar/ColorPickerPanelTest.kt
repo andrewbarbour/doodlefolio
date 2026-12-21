@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.boox.day.editor.tools.FavouriteColors
+import com.boox.day.editor.tools.InkColors
 import com.boox.day.editor.tools.BuiltInPalettes
 import com.boox.day.editor.tools.ColorPalette
 import org.junit.Assert.assertEquals
@@ -75,17 +75,30 @@ class ColorPickerPanelTest {
 
     @Test
     fun thePanelIsCompactAndDraws() {
-        val panelBounds = render("picker-blue", FavouriteColors.BLUE.argb)
+        val panelBounds = render("picker-blue", InkColors.BLUE.argb)
         assertEquals(308f, panelBounds.width)
         // Small enough to leave most of the page in view: under 500 dp, two fifths of a portrait tablet
         assertTrue("${panelBounds.height}", panelBounds.height <= 500)
         render("picker-highlighter-yellow", 0xFFFFEB3B.toInt(), BuiltInPalettes.HIGHLIGHTER)
         for (palette in listOf(BuiltInPalettes.PASTEL, BuiltInPalettes.MONOCHROME, BuiltInPalettes.COLOURED_PENCIL)) {
-            render("picker-${palette.id}", FavouriteColors.BLUE.argb, palette)
+            render("picker-${palette.id}", InkColors.BLUE.argb, palette)
         }
     }
 
-    private fun render(name: String, color: Int, palette: ColorPalette = BuiltInPalettes.EVERYDAY): Rect {
+    @Test
+    fun theToolsOwnPaletteCanBeMadeEditedAndStaysCompact() {
+        val own = OwnPaletteActions("My Pen", exists = true, onMake = {}, onEditColor = { _, _ -> }, onDelete = {})
+        val mine = com.boox.day.editor.tools.CustomPalettes.create(com.boox.day.editor.utils.Pen.BALLPEN, BuiltInPalettes.EVERYDAY)
+        render("picker-make-own", InkColors.BLUE.argb, BuiltInPalettes.PASTEL, own)
+        render("picker-own", InkColors.BLUE.argb, mine, own)
+        val editing = render("picker-own-editing", InkColors.BLUE.argb, mine, own, editing = true)
+        assertTrue("${editing.height}", editing.height <= 500)
+    }
+
+    private fun render(
+        name: String, color: Int, palette: ColorPalette = BuiltInPalettes.EVERYDAY,
+        own: OwnPaletteActions? = null, editing: Boolean = false,
+    ): Rect {
         var bounds = Rect.Zero
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         try {
@@ -95,7 +108,7 @@ class ColorPickerPanelTest {
                     Box(Modifier.size(340.dp, 620.dp).background(Color(0xFFEEEEEE))) {
                         ColorPickerPanel(
                             currentColor = color, toolName = "Pen", palette = palette, onPaletteChange = {},
-                            onPick = {}, onPenWidth = {}, onClose = {},
+                            onPick = {}, onPenWidth = {}, onClose = {}, own = own, editingOwn = editing,
                             modifier = Modifier.onGloballyPositioned { bounds = it.boundsInRoot() }
                         )
                     }

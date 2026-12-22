@@ -278,10 +278,12 @@ fun TaskCardContent(
                 val share: @Composable () -> Unit = {
                     ShareButton { mailScope.launch { emailTask(mailContext, task.id, words ?: "Handwritten task") } }
                 }
+                // Move sits on the date line (Dec 2026), smaller than the footer buttons
+                val move: @Composable () -> Unit = { SmallActionButton(actions.moveLabel, actions.onMove) }
                 if (saveTitle != null) {
-                    EditableTitle(task.id, titleText, recognizedText, dayLine, saveTitle, isNew = data.isNew, action = share)
+                    EditableTitle(task.id, titleText, recognizedText, dayLine, saveTitle, isNew = data.isNew, action = share, subtitleAction = move)
                 } else {
-                    Header(title = words ?: "Handwritten task", subtitle = dayLine, italic = titleText == null && words != null, action = share)
+                    Header(title = words ?: "Handwritten task", subtitle = dayLine, italic = titleText == null && words != null, action = share, subtitleAction = move)
                 }
                 // The card keyboard takes room from the list: show its end (the notes) when it opens
                 val mainScroll = rememberScrollState()
@@ -296,7 +298,12 @@ fun TaskCardContent(
                 }
                 // Its toggle is beside the Notes date button
                 if (actions.onSaveNotes != null && typing.open) CompactKeyboard(typing)
-                Footer3(actions.onDismiss, "Close", actions.onDelete, "Delete", actions.onMove, actions.moveLabel)
+                Spacer(Modifier.height(EInkTheme.ModernDialog.contentSpacing))
+                Row(Modifier.fillMaxWidth()) {
+                    EinkSecondaryButton(text = "Close", onClick = actions.onDismiss, modifier = Modifier.weight(0.4f))
+                    Spacer(Modifier.weight(0.2f))
+                    EinkSecondaryButton(text = "Delete", onClick = actions.onDelete, modifier = Modifier.weight(0.4f))
+                }
             }
             TaskCardScreen.Due -> DueScreen(task, subtitle, today, go, actions)
             TaskCardScreen.Reminder -> ReminderScreen(task, subtitle, defaultReminderMinuteOfDay, go, actions)
@@ -632,7 +639,10 @@ private val SHORT_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d M
 private val LONG_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())
 
 @Composable
-private fun Header(title: String, subtitle: String, italic: Boolean = false, action: (@Composable () -> Unit)? = null) {
+private fun Header(
+    title: String, subtitle: String, italic: Boolean = false, action: (@Composable () -> Unit)? = null,
+    subtitleAction: (@Composable () -> Unit)? = null
+) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     Text(
         title, fontSize = EInkTheme.ModernDialog.titleFontSize, fontWeight = FontWeight.Bold,
@@ -643,9 +653,40 @@ private fun Header(title: String, subtitle: String, italic: Boolean = false, act
     action?.invoke()
     }
     Spacer(Modifier.height(4.dp))
-    Text(subtitle, fontSize = EInkTheme.Typography.bodyMedium, color = EInkTheme.Colors.darkGray, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    SubtitleLine(subtitle, subtitleAction)
     Spacer(Modifier.height(12.dp))
     Divider(color = EInkTheme.Colors.primary, thickness = 1.dp)
+}
+
+/** The date line under the title: a bit bolder on the main screen (Dec 2026), with Move at its end. */
+@Composable
+private fun SubtitleLine(subtitle: String, action: (@Composable () -> Unit)?) {
+    if (action == null) {
+        Text(subtitle, fontSize = EInkTheme.Typography.bodyMedium, color = EInkTheme.Colors.darkGray, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        return
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            subtitle, fontSize = EInkTheme.Typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = EInkTheme.Colors.primary,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(12.dp))
+        action()
+    }
+}
+
+/** A smaller filled button (the date line's Move). */
+@Composable
+private fun SmallActionButton(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier.heightIn(min = 40.dp).widthIn(min = 96.dp)
+            .background(EInkTheme.Colors.primary, RoundedCornerShape(EInkTheme.ModernDialog.PrimaryButton.cornerRadius))
+            .noRippleClickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, fontSize = EInkTheme.Typography.bodyMedium, fontWeight = FontWeight.Bold, color = EInkTheme.Colors.white, maxLines = 1)
+    }
 }
 
 /**
@@ -657,7 +698,8 @@ private fun Header(title: String, subtitle: String, italic: Boolean = false, act
 @Composable
 private fun EditableTitle(
     taskId: String, titleText: String?, recognizedText: String?, subtitle: String, save: (String) -> Unit,
-    isNew: Boolean = false, action: (@Composable () -> Unit)? = null
+    isNew: Boolean = false, action: (@Composable () -> Unit)? = null,
+    subtitleAction: (@Composable () -> Unit)? = null
 ) {
     // A new task has no handwriting to keep: leaving its field saves what was typed
     val handwritten = titleText == null && !isNew
@@ -750,7 +792,7 @@ private fun EditableTitle(
     action?.invoke()
     }
     Spacer(Modifier.height(4.dp))
-    Text(subtitle, fontSize = EInkTheme.Typography.bodyMedium, color = EInkTheme.Colors.darkGray, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    SubtitleLine(subtitle, subtitleAction)
     Spacer(Modifier.height(12.dp))
     Divider(color = EInkTheme.Colors.primary, thickness = 1.dp)
 }

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.ui.platform.LocalContext
@@ -407,7 +408,20 @@ private fun InlineNotes(task: Task, save: (String) -> Unit) {
     var field by remember(task.id) { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(task.notes.orEmpty())) }
     var lastSaved by remember(task.id) { mutableStateOf(task.notes.orEmpty().trim()) }
     var focused by remember { mutableStateOf(false) }
+    // Once the notes have had the cursor, spoken words go there; before that, at the end
+    var hadCursor by remember(task.id) { mutableStateOf(false) }
+    var listening by remember { mutableStateOf(false) }
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    if (listening) {
+        com.boox.day.ui.dialogs.VoiceInputDialog(
+            onTextReceived = { words ->
+                field = dictateInto(field, words, atCursor = hadCursor)
+                listening = false
+                runCatching { focus.requestFocus() }
+            },
+            onDismiss = { listening = false }
+        )
+    }
     val saveNow by androidx.compose.runtime.rememberUpdatedState {
         val now = field.text.trim()
         if (now != lastSaved) { lastSaved = now; save(now) }
@@ -438,6 +452,16 @@ private fun InlineNotes(task: Task, save: (String) -> Unit) {
         Text("Notes", fontSize = EInkTheme.Typography.bodyLarge, color = EInkTheme.Colors.primary, modifier = Modifier.weight(1f))
         // Opens and closes the card's own keyboard (above Close / Delete / Move)
         if (typing != null) KeyboardToggle(typing)
+        // Microphone (Dec 2026): the app's voice-to-text; the words go where the cursor was
+        Box(
+            Modifier.size(EInkTheme.Global.touchTarget).noRippleClickable { listening = true },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                androidx.compose.material.icons.Icons.Default.Mic, contentDescription = "Speak notes",
+                tint = EInkTheme.Colors.primary, modifier = Modifier.size(28.dp)
+            )
+        }
         // Calendar button: types today's date as "2026.12.14 - " at the cursor, for dated notes
         Box(
             Modifier.size(EInkTheme.Global.touchTarget).noRippleClickable {
@@ -459,6 +483,7 @@ private fun InlineNotes(task: Task, save: (String) -> Unit) {
         modifier = Modifier.fillMaxWidth().heightIn(min = if (typing?.open == true) 72.dp else 120.dp)
             .focusRequester(focus).onFocusChanged {
                 focused = it.isFocused
+                if (it.isFocused) hadCursor = true
                 if (it.isFocused) typing?.target = target else saveNow()
             },
         placeholder = { Text("Details, links, anything to remember", color = EInkTheme.TextField.hintColor) },
@@ -1083,6 +1108,29 @@ internal fun stampNotes(
     val insert = (if (start == 0) "" else "\n") + stamp
     val text = (old.substring(0, start) + insert + old.substring(end)).take(NOTES_MAX)
     val cursor = (start + insert.length).coerceAtMost(text.length)
+    return androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(cursor))
+}
+
+/**
+ * Spoken words into the notes (Dec 2026): in place of the selection, at the cursor, or at the end
+ * when the notes haven't had the cursor yet. A space keeps them apart from the words beside them.
+ */
+internal fun dictateInto(
+    value: androidx.compose.ui.text.input.TextFieldValue, words: String, atCursor: Boolean
+): androidx.compose.ui.text.input.TextFieldValue {
+    val spoken = words.trim()
+    if (spoken.isEmpty()) return value
+    val old = value.text
+    val (start, end) = if (atCursor) {
+        value.selection.min.coerceIn(0, old.length) to value.selection.max.coerceIn(0, old.length)
+    } else {
+        old.length to old.length
+    }
+    val before = if (start > 0 && !old[start - 1].isWhitespace()) " " else ""
+    val after = if (end < old.length && !old[end].isWhitespace()) " " else ""
+    val insert = before + spoken + after
+    val text = (old.substring(0, start) + insert + old.substring(end)).take(NOTES_MAX)
+    val cursor = (start + before.length + spoken.length).coerceAtMost(text.length)
     return androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(cursor))
 }
 

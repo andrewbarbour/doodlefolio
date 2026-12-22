@@ -507,9 +507,9 @@ private fun ColumnScope.DueScreen(task: Task, subtitle: String, today: LocalDate
     val canSave = picked != null && picked != saved
     val reason = if (picked == null) "Tap a day first." else "That's already the due date."
     if (saved != null) {
-        Footer3({ go(TaskCardScreen.Main) }, "Back", { actions.onClearDue(); go(TaskCardScreen.Main) }, "Remove Due Date", save, "Save", enabled = canSave, reason = reason)
+        Footer3({ go(TaskCardScreen.Main) }, "Cancel", { actions.onClearDue(); go(TaskCardScreen.Main) }, "Remove Due Date", save, "Save", enabled = canSave, reason = reason)
     } else {
-        Footer2({ go(TaskCardScreen.Main) }, "Back", save, "Save", enabled = canSave, reason = reason)
+        Footer2({ go(TaskCardScreen.Main) }, "Cancel", save, "Save", enabled = canSave, reason = reason)
     }
 }
 

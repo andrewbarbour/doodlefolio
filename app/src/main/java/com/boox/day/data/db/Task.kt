@@ -813,6 +813,10 @@ interface TaskDao {
     @Query("SELECT * FROM task WHERE dayDate = :dateString AND isCompleted = 1 ORDER BY taskPageIndex ASC, rowIndex ASC")
     fun getDoneTasksOnDateFlow(dateString: String): kotlinx.coroutines.flow.Flow<List<Task>>
 
+    /** Every task not done that has a due date, soonest first (the Due tab's All, Dec 2026). */
+    @Query("SELECT * FROM task WHERE dueDay IS NOT NULL AND isCompleted = 0 ORDER BY dueDay ASC, dayDate ASC, taskPageIndex ASC, rowIndex ASC")
+    fun getAllDueTasksFlow(): kotlinx.coroutines.flow.Flow<List<Task>>
+
     /**
      * Get overdue tasks (due before today, still incomplete).
      * todayString format: "yyyy-MM-dd"
@@ -6263,6 +6267,9 @@ class TaskRepository(internal val context: Context) {
     /** Tasks ticked off on a day's page, as a Flow (the Done tab). */
     fun getDoneTasksOnDateFlow(dateString: String): kotlinx.coroutines.flow.Flow<List<Task>> =
         taskDao.getDoneTasksOnDateFlow(dateString)
+
+    /** Every task not done that has a due date, as a Flow (the Due tab's All). */
+    fun getAllDueTasksFlow(): kotlinx.coroutines.flow.Flow<List<Task>> = taskDao.getAllDueTasksFlow()
 
     /**
      * Get overdue tasks (due before today) as a Flow.

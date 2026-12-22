@@ -1657,6 +1657,16 @@ class EventsViewModel(application: Application) : AndroidViewModel(application) 
     fun getDoneTasksForDate(dayId: String): Flow<List<Task>> = taskRepository.getDoneTasksOnDateFlow(dayId)
 
     fun getDoneTaskCount(dayId: String): Flow<Int> = getDoneTasksForDate(dayId).map { it.size }
+
+    /**
+     * The Due tab's All (Dec 2026): every task not done that has a due date. Due today or later
+     * first, soonest first; then the overdue ones.
+     */
+    fun getAllDueTasks(): Flow<DueTasksData> = taskRepository.getAllDueTasksFlow().map { tasks ->
+        val today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val (overdue, coming) = tasks.partition { (it.dueDay ?: today) < today }
+        DueTasksData(dueTodayTasks = coming, overdueTasks = overdue)
+    }
 }
 
 /**

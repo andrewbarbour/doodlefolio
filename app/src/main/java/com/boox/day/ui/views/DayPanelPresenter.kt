@@ -56,8 +56,11 @@ internal fun rememberDayPanelState(
 
     val dueFlowToday = LocalDate.now().toString()
     var dueResult by remember { mutableStateOf<DueTasksData?>(null) }
-    LaunchedEffect(selectedDate, dueFlowToday) {
-        eventsViewModel.getDueTasksForDate(selectedDate).collect { dueResult = it }
+    val dueAll = DueListScope.all
+    LaunchedEffect(selectedDate, dueFlowToday, dueAll) {
+        dueResult = null
+        (if (dueAll) eventsViewModel.getAllDueTasks() else eventsViewModel.getDueTasksForDate(selectedDate))
+            .collect { dueResult = it }
     }
 
     var doneResult by remember { mutableStateOf<List<com.boox.day.data.db.Task>?>(null) }
@@ -118,4 +121,12 @@ internal fun rememberDayPanelState(
             notesPopupEventId = null
         }
     )
+}
+
+/**
+ * The Due tab's Today | All choice (Dec 2026): All lists every task not done that has a due date.
+ * Shared by the panel and its expanded list; back to Today when the app starts again.
+ */
+internal object DueListScope {
+    var all by mutableStateOf(false)
 }

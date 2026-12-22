@@ -11,6 +11,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -6698,7 +6699,7 @@ private fun EventsGrid(
 
     // Pagination state (Due Tasks tab)
     val dueTasksPerPage = 5
-    var dueTasksCurrentPage by remember(selectedDate) { mutableStateOf(0) }
+    var dueTasksCurrentPage by remember(selectedDate, DueListScope.all) { mutableStateOf(0) }
 
     // Combined list of due tasks with overdue flag: (Task, isOverdue)
     val allDueTasks = remember(dueTasksData) {
@@ -6879,6 +6880,7 @@ private fun EventsGrid(
                 }
                 "due" -> {
                     // Due tasks list (paginated)
+                    DueScopeRow()
                     if (!dayPanel.dueTasksReady) {
                         Spacer(Modifier.weight(1f))
                     } else if (dueTasksData.isEmpty) {
@@ -6896,7 +6898,7 @@ private fun EventsGrid(
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    text = "No tasks due",
+                                    text = if (DueListScope.all) "No tasks with a due date" else "No tasks due",
                                     fontSize = EInkTheme.Typography.bodyMedium,
                                     color = EInkTheme.Colors.gray
                                 )
@@ -6913,9 +6915,6 @@ private fun EventsGrid(
 
                             pageDueTasks.forEachIndexed { index, (task, isOverdue) ->
                                 // Show "Due Today" header at the start of that section
-                                if (index == 0 && showDueTodayHeader && !isOverdue) {
-                                    DueTaskSectionHeader(title = "Due Today", count = dueTodayCount)
-                                }
 
                                 // Show "Overdue" header at the transition point
                                 if (isOverdue && !overdueHeaderShown && showOverdueHeader) {
@@ -7393,6 +7392,7 @@ private fun ExpandedEventsList(
                 }
                 "due" -> {
                     // Due tasks list - uses scrollable LazyColumn for expanded view
+                    DueScopeRow()
                     if (!dayPanel.dueTasksReady) {
                         Spacer(Modifier.weight(1f))
                     } else if (dueTasksData.isEmpty) {
@@ -7412,7 +7412,7 @@ private fun ExpandedEventsList(
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    text = "No tasks due",
+                                    text = if (DueListScope.all) "No tasks with a due date" else "No tasks due",
                                     fontSize = 15.sp,
                                     color = Color.Gray
                                 )
@@ -7430,9 +7430,6 @@ private fun ExpandedEventsList(
                             val dueTodayTotal = dueTasksData.dueTodayTasks.size
                             val overdueTotal = dueTasksData.overdueTasks.size
                             if (dueTodayTotal > 0) {
-                                item(key = "header-due-today") {
-                                    DueTaskSectionHeader(title = "Due Today", count = dueTodayTotal)
-                                }
                                 items(dueTasksData.dueTodayTasks, key = { "due-${it.id}" }) { task ->
                                     DueTaskRow(task = task, isOverdue = false, onClick = { onDueTaskClick?.invoke(task) })
                                 }
@@ -7894,7 +7891,7 @@ internal fun DueTaskRow(
                 color = EInkTheme.Colors.primary
             )
             Text(
-                text = "From: ${task.dayDate}",
+                text = dueRowSubtitle(task, DueListScope.all),
                 fontSize = EInkTheme.Typography.bodySmall,
                 color = EInkTheme.Colors.darkGray
             )
@@ -8217,3 +8214,45 @@ internal fun doneTaskText(task: Task): String =
     listOf(task.typedText, task.convertedText, task.recognizedText)
         .firstOrNull { !it.isNullOrBlank() }?.trim()
         ?: "Handwritten task (row ${task.rowIndex + 1})"
+
+/**
+ * The Due tab's Due Today | All choice (Dec 2026): the one in use is bold. All lists every task not
+ * done that has a due date.
+ */
+@Composable
+internal fun DueScopeRow() {
+    val all = DueListScope.all
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        @Composable
+        fun choice(label: String, selected: Boolean, onClick: () -> Unit) = Box(
+            Modifier
+                .heightIn(min = 36.dp)
+                .noRippleClickable {
+                    DrawCanvas.forceUnfreeze()
+                    onClick()
+                }
+                .padding(horizontal = 4.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Text(
+                text = label,
+                fontSize = EInkTheme.Typography.bodyMedium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                color = if (selected) EInkTheme.Colors.primary else EInkTheme.Colors.darkGray
+            )
+        }
+        choice("Due Today", !all) { DueListScope.all = false }
+        Spacer(Modifier.width(16.dp))
+        choice("All", all) { DueListScope.all = true }
+    }
+}
+
+/** A due row's second line: the day it's written on, or with All its due date. */
+internal fun dueRowSubtitle(task: Task, all: Boolean): String {
+    if (!all) return "From: ${task.dayDate}"
+    val day = runCatching { java.time.LocalDate.parse(task.dueDay) }.getOrNull() ?: return "From: ${task.dayDate}"
+    return "Due " + day.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.getDefault()))
+}

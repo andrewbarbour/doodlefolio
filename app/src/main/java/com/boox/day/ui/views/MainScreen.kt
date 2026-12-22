@@ -1059,8 +1059,10 @@ fun MainScreen(
     // Go to task (plan T3, Oct 2026): Due-tab rows, search hits and reminder notifications open
     // the task's day on the Tasks tab, on its page, with its row highlighted for a few seconds
     var highlightedTaskId by remember { mutableStateOf<String?>(null) }
+    // Due and Done rows open the task card once the task's page is showing (Dec 2026)
+    var cardRequestTaskId by remember { mutableStateOf<String?>(null) }
 
-    fun goToTask(taskId: String?, date: String) {
+    fun goToTask(taskId: String?, date: String, openCard: Boolean = false) {
         isEventsExpanded = false
         scope.launch {
             val task = taskId?.let { id ->
@@ -1078,6 +1080,7 @@ fun MainScreen(
             }
             tabManager.switchToTasks(targetDate, null)
             if (task != null) {
+                if (openCard) cardRequestTaskId = task.id
                 highlightedTaskId = task.id
                 delay(6_000)
                 if (highlightedTaskId == task.id) highlightedTaskId = null
@@ -2307,7 +2310,7 @@ fun MainScreen(
                                 onFocusedEventShown = { agenticFocusEventId = null },
                                 onDueTaskClick = { task ->
                                     // Open the task (its day, page and row) — plan T3
-                                    goToTask(task.id, task.dayDate)
+                                    goToTask(task.id, task.dayDate, openCard = true)
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -3000,6 +3003,8 @@ fun MainScreen(
                         },
                         // Convert lasso selection to tasks (Memos AI feature)
                         highlightedTaskId = highlightedTaskId,
+                        openCardTaskId = cardRequestTaskId,
+                        onCardRequestHandled = { cardRequestTaskId = null },
                         onBreakDownTask = { task -> startTaskBreakdown(task) },
                         onConvertSelectionToTasks = convert@{ selectionStrokes ->
                             // Needs the user's own OpenRouter key (Oct 2026): the key popup opens instead
@@ -3127,7 +3132,7 @@ fun MainScreen(
                                 com.boox.day.week.WeekUi.open(selectedDate)
                             },
                             onEventClick = { event -> eventDraftState.openEventDetails(event) },
-                            onDueTaskClick = { task -> goToTask(task.id, task.dayDate) },
+                            onDueTaskClick = { task -> goToTask(task.id, task.dayDate, openCard = true) },
                             onWriteMemos = {
                                 isEventsExpanded = false
                                 isEventsPinned = false
@@ -3230,7 +3235,7 @@ fun MainScreen(
                         onTabSelected = { selectedEventsTab = it },
                         onDueTaskClick = { task ->
                             // Open the task (its day, page and row) — plan T3
-                            goToTask(task.id, task.dayDate)
+                            goToTask(task.id, task.dayDate, openCard = true)
                         },
                         // Source filter parameters
                         sourceFilter = sourceFilter,
@@ -5017,7 +5022,10 @@ private fun PersistentCanvasHost(
     // Task card "Break down" (plan T3): AI break-down of one task; null hides the button
     onBreakDownTask: ((Task) -> Unit)? = null,
     // Go to task (plan T3): row to highlight briefly
-    highlightedTaskId: String? = null
+    highlightedTaskId: String? = null,
+    // Open this task's card once its row is on the page (Due and Done rows, Dec 2026)
+    openCardTaskId: String? = null,
+    onCardRequestHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -5307,6 +5315,13 @@ private fun PersistentCanvasHost(
                 edits.cardEdit = edit
                 taskCard = card
             }
+        }
+
+        LaunchedEffect(openCardTaskId, tasks) {
+            val id = openCardTaskId ?: return@LaunchedEffect
+            val task = tasks.firstOrNull { it.id == id } ?: return@LaunchedEffect
+            onCardRequestHandled()
+            openTaskCard(task)
         }
 
         /** Reloads the open card after a change saved elsewhere (repeat series); never reopens a closed one. */
@@ -6069,6 +6084,11 @@ private fun PersistentCanvasHost(
                         onPriorityChange = { priority ->
                             onChangeTaskPriority(cardTask, priority)
                             taskCard = card.copy(task = cardTask.copy(priority = priority))
+                        },
+                        onDoneChange = if (card.isNew) null else { done ->
+                            // Same as the row's checkbox (subtasks follow their parent); Dec 2026
+                            if (done != cardTask.isCompleted) onToggleTaskCompleted(cardTask)
+                            taskCard = card.copy(task = cardTask.copy(isCompleted = done))
                         },
                         onSaveDue = { day ->
                             onDueDateChanged(cardTask, com.boox.day.data.db.TaskDueDates.startOfDayMillis(day.toString()))

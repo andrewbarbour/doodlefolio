@@ -146,6 +146,8 @@ class TaskCardActions(
     /** Turn recognized handwriting into typed text; null when there is nothing to convert. */
     val onConvertToText: (() -> Unit)?,
     val onPriorityChange: (String) -> Unit,
+    /** Mark the task done or not done (the Priority line's checkbox, Dec 2026); null hides it. */
+    val onDoneChange: ((Boolean) -> Unit)? = null,
     val onSaveDue: (LocalDate) -> Unit,
     val onClearDue: () -> Unit,
     /** Go to that day on the Tasks page; null hides Show Day. */
@@ -357,7 +359,7 @@ private fun MainList(
 ) {
     val task = data.task
     // No Text line (15 Dec 2026): tap the title to edit it, or to convert handwriting to typed text
-    PriorityLine(task.priority, actions.onPriorityChange)
+    PriorityLine(task.priority, actions.onPriorityChange, task.isCompleted, actions.onDoneChange)
     val due = TaskDueDates.toLocalDate(task.dueDay)
     val overdue = TaskDueDates.isOverdue(task.dueDay, task.isCompleted, today.toString())
     ValueLine(
@@ -849,13 +851,32 @@ private fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier,
 }
 
 @Composable
-private fun PriorityLine(priority: String, onChange: (String) -> Unit) {
+private fun PriorityLine(priority: String, onChange: (String) -> Unit, done: Boolean = false, onDoneChange: ((Boolean) -> Unit)? = null) {
     val labelWidth = LocalTaskCardLabelWidth.current
     Row(Modifier.fillMaxWidth().heightIn(min = ROW_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
         Text("Priority", fontSize = EInkTheme.Typography.bodyLarge, color = EInkTheme.Colors.darkGray, modifier = Modifier.width(labelWidth))
         Row(horizontalArrangement = Arrangement.spacedBy(if (labelWidth < LABEL_WIDTH) 6.dp else 8.dp)) {
             listOf("None" to "", "A" to "A", "B" to "B", "C" to "C").forEach { (label, value) ->
                 Chip(label, priority == value, padding = if (labelWidth < LABEL_WIDTH) 6.dp else 8.dp) { onChange(value) }
+            }
+        }
+        if (onDoneChange != null) {
+            // Done checkbox (Dec 2026): ticks the task off like the row's checkbox
+            Spacer(Modifier.weight(1f).widthIn(min = 8.dp))
+            Row(
+                Modifier.heightIn(min = EInkTheme.Global.touchTarget).noRippleClickable { onDoneChange(!done) }.padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier.size(28.dp)
+                        .background(if (done) EInkTheme.Colors.primary else EInkTheme.Colors.background, RoundedCornerShape(4.dp))
+                        .border(2.dp, EInkTheme.Colors.primary, RoundedCornerShape(4.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (done) Icon(Icons.Default.Check, contentDescription = null, tint = EInkTheme.Colors.white, modifier = Modifier.size(22.dp))
+                }
+                Spacer(Modifier.width(8.dp))
+                Text("Done", fontSize = EInkTheme.Typography.bodyLarge, color = EInkTheme.Colors.primary, maxLines = 1)
             }
         }
     }

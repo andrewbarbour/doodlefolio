@@ -5302,7 +5302,7 @@ private fun PersistentCanvasHost(
                     template = fresh.templateId?.let { repo.getRecurringTemplateById(it) },
                     repeatBlockedReason = repo.getRecurringSeriesBlockedReason(fresh),
                     subtasks = repo.getChildTasks(fresh.id).sortedWith(compareBy({ it.taskPageIndex }, { it.rowIndex }))
-                        .map { com.boox.day.editor.ui.TaskCardSubtask(words(it) ?: "Handwritten subtask", it.isCompleted) },
+                        .map { com.boox.day.editor.ui.TaskCardSubtask(words(it) ?: "Handwritten subtask", it.isCompleted, it.id) },
                     parentWords = fresh.parentTaskId?.let { repo.getTaskById(it) }?.let { words(it) },
                     startScreen = startScreen,
                     list = com.boox.day.tasksync.TaskSync.cardList(context, fresh)
@@ -5324,6 +5324,21 @@ private fun PersistentCanvasHost(
             val task = tasks.firstOrNull { it.id == id } ?: return@LaunchedEffect
             onCardRequestHandled()
             openTaskCard(task)
+        }
+
+        // Subtasks added, deleted or moved on the card (Dec 2026): show the page and the card again
+        val subtaskEdits = remember(edits, tasksNormalHeight) {
+            SubtaskEdits(scope, appRepository.taskRepository, { tasksNormalHeight }) { oldParentId, parentId ->
+                onTasksNeedRefresh?.invoke(null)
+                val repo = appRepository.taskRepository
+                val parent = withContext(Dispatchers.IO) { repo.getTaskById(parentId) } ?: return@SubtaskEdits
+                val edit = withContext(Dispatchers.IO) { repo.readForEdit(parent, tasksNormalHeight) }
+                val data = loadTaskCard(parent, com.boox.day.editor.ui.TaskCardScreen.Subtasks)
+                if (taskCard?.task?.id == oldParentId) {
+                    if (edit != null) edits.cardEdit = edit
+                    taskCard = data
+                }
+            }
         }
 
         /** Reloads the open card after a change saved elsewhere (repeat series); never reopens a closed one. */
@@ -6186,6 +6201,8 @@ private fun PersistentCanvasHost(
                                 }
                             }
                         } else null,
+                        // Not for a new row without a name yet, nor for a subtask (one level only)
+                        subtasks = if (card.isNew || cardTask.parentTaskId != null) null else subtaskEdits.actionsFor(cardTask),
                         onDelete = {
                             taskCard = null
                             taskPendingDelete = cardTask

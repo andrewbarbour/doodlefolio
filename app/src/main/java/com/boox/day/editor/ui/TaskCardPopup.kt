@@ -31,6 +31,9 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Share
@@ -53,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.InterceptPlatformTextInput
@@ -111,7 +115,16 @@ enum class TaskCardScreen(val title: String) {
         }
 }
 
-data class TaskCardSubtask(val words: String, val done: Boolean)
+data class TaskCardSubtask(val words: String, val done: Boolean, val id: String = "")
+
+/** Changes made on the Subtasks screen (Dec 2026); each saves at once. */
+class SubtaskActions(
+    /** Add a typed subtask at the end; the second parameter runs once it is saved. */
+    val onAdd: (String, () -> Unit) -> Unit,
+    /** Move the subtask with this id one place up (true) or down. */
+    val onMove: (String, Boolean) -> Unit,
+    val onDelete: (String) -> Unit
+)
 
 /** What the task card shows besides the task row itself (loaded when the card opens). */
 data class TaskCardData(
@@ -162,6 +175,8 @@ class TaskCardActions(
     val onStopRepeat: (() -> Unit)?,
     /** AI break-down into subtasks; null hides it. */
     val onBreakDown: (() -> Unit)?,
+    /** Add, delete and reorder subtasks by hand; null: they are only listed. */
+    val subtasks: SubtaskActions? = null,
     val onDelete: () -> Unit,
     val onMove: () -> Unit,
     val onDismiss: () -> Unit,
@@ -178,6 +193,28 @@ class TaskCardActions(
     val onSaveTitle: ((String) -> Unit)? = null
 )
 
+/**
+ * The card's window starts at the top of the screen (Dec 2026). It is as tall as the space above the
+ * on-screen keyboard; centered on the Tasks area instead, it slid under the keyboard in landscape.
+ */
+private object TopOfScreen : androidx.compose.ui.window.PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: androidx.compose.ui.unit.IntRect,
+        windowSize: androidx.compose.ui.unit.IntSize,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        popupContentSize: androidx.compose.ui.unit.IntSize
+    ) = androidx.compose.ui.unit.IntOffset.Zero
+}
+
+/** Lays the content out again, and with it the popup's window, each time [height] changes. */
+private fun Modifier.measureAgainWhenChanged(height: Dp): Modifier = this.then(
+    Modifier.layout { measurable, constraints ->
+        height.roundToPx()  // captured, so a new height is a new layout step
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+)
+
 @Composable
 fun TaskCardPopup(
     data: TaskCardData,
@@ -189,8 +226,11 @@ fun TaskCardPopup(
     actions: TaskCardActions
 ) {
     var screen by remember(data.task.id, data.startScreen) { mutableStateOf(data.startScreen) }
+    // The main window's keyboard. The card's own window ends above the keyboard, so it never hears that
+    // the keyboard closed and would stay short.
+    val screenKeyboard = keyboardHeight()
     Popup(
-        alignment = Alignment.Center,
+        popupPositionProvider = TopOfScreen,
         // The content fills the window, so this is the Back key only: one screen up, then close
         onDismissRequest = { screen.parent?.let { screen = it } ?: actions.onDismiss() },
         properties = PopupProperties(focusable = true, dismissOnBackPress = true)
@@ -198,6 +238,7 @@ fun TaskCardPopup(
         val keyboard = keyboardHeight()
         BoxWithConstraints(
             modifier = Modifier
+                .measureAgainWhenChanged(screenKeyboard)
                 .fillMaxSize()
                 .padding(bottom = keyboard)
                 .noRippleClickable { actions.onDismiss() },
@@ -335,15 +376,56 @@ fun TaskCardContent(
             TaskCardScreen.List -> data.list?.let { ListScreen(it, subtitle, go, actions) }
             TaskCardScreen.Subtasks -> {
                 Header(screen.title, subtitle)
-                Body {
+                val edit = actions.subtasks
+                val breakDown = actions.onBreakDown
+                var deleting by remember(task.id) { mutableStateOf<TaskCardSubtask?>(null) }
+                // A subtask just added is at the end: keep it in view when the list has to scroll
+                val listScroll = rememberScrollState()
+                var shownCount by remember(task.id) { mutableStateOf(data.subtasks.size) }
+                androidx.compose.runtime.LaunchedEffect(data.subtasks.size) {
+                    if (data.subtasks.size > shownCount) {
+                        kotlinx.coroutines.delay(100)  // after the new line's first layout
+                        listScroll.scrollTo(listScroll.maxValue)
+                    }
+                    shownCount = data.subtasks.size
+                }
+                Body(listScroll) {
                     if (data.subtasks.isNotEmpty()) {
-                        data.subtasks.forEach { SubtaskLine(it) }
                         Note("They are the rows under this task on the Tasks page. Tick them there.")
-                    } else {
-                        Note("No subtasks yet. Break Down asks AI to split this task into small steps and adds them under it.")
+                        Thin()
+                    }
+                    data.subtasks.forEachIndexed { index, subtask ->
+                        SubtaskLine(
+                            subtask,
+                            onUp = if (edit != null && index > 0) ({ edit.onMove(subtask.id, true) }) else null,
+                            onDown = if (edit != null && index < data.subtasks.lastIndex) ({ edit.onMove(subtask.id, false) }) else null,
+                            onDelete = if (edit != null) ({ deleting = subtask }) else null
+                        )
+                    }
+                    if (data.subtasks.isEmpty()) {
+                        Note(
+                            listOfNotNull(
+                                "No subtasks yet.",
+                                "Type one below.".takeIf { edit != null },
+                                "Break Down asks AI to split this task into small steps and adds them under it.".takeIf { breakDown != null }
+                            ).joinToString(" ")
+                        )
                     }
                 }
-                val breakDown = actions.onBreakDown
+                if (edit != null) {
+                    AddSubtaskField(task.id, edit.onAdd)
+                    if (typing.open) CompactKeyboard(typing)
+                }
+                deleting?.let { subtask ->
+                    ConfirmationDialog(
+                        title = "Delete this subtask?",
+                        message = "“${subtask.words}” is removed, with its handwriting, due date and reminder.",
+                        confirmText = "Delete",
+                        isDestructive = true,
+                        onConfirm = { deleting = null; edit?.onDelete?.invoke(subtask.id) },
+                        onDismiss = { deleting = null }
+                    )
+                }
                 if (breakDown != null) Footer2({ go(TaskCardScreen.Main) }, "Back", breakDown, "Break Down")
                 else Footer1({ go(TaskCardScreen.Main) }, "Back")
             }
@@ -383,7 +465,7 @@ private fun MainList(
     }
     val taskDay = TaskDueDates.toLocalDate(task.dayDate) ?: today
     ValueLine("Repeat", data.template?.let { taskRepeatLabel(it, taskDay) } ?: "Off") { go(TaskCardScreen.Repeat) }
-    if (data.subtasks.isNotEmpty() || actions.onBreakDown != null) {
+    if (data.subtasks.isNotEmpty() || actions.onBreakDown != null || actions.subtasks != null) {
         val done = data.subtasks.count { it.done }
         ValueLine("Subtasks", if (data.subtasks.isEmpty()) "None" else "${data.subtasks.size}, $done done") {
             go(TaskCardScreen.Subtasks)
@@ -950,8 +1032,78 @@ private fun PriorityLine(priority: String, onChange: (String) -> Unit, done: Boo
     Thin()
 }
 
+/** Type a subtask and tap Add (or Enter). The field empties and keeps the cursor, ready for the next one. */
 @Composable
-private fun SubtaskLine(subtask: TaskCardSubtask) {
+private fun AddSubtaskField(taskId: String, onAdd: (String, () -> Unit) -> Unit) {
+    val max = EInkTheme.TasksTab.typedTextMaxLength
+    var field by remember { mutableStateOf(TextFieldValue()) }
+    val focus = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    val add by androidx.compose.runtime.rememberUpdatedState {
+        val words = field.text.trim()
+        // Emptied once saved; words typed meanwhile stay
+        if (words.isNotEmpty()) onAdd(words) { if (field.text.trim() == words) field = TextFieldValue() }
+    }
+    val typing = LocalCardTyping.current
+    val target = remember {
+        TypingTarget(
+            edit = { op -> field = fitTyped(op(field), max, singleLine = true) },
+            focus = { if (!focused) runCatching { focus.requestFocus() } },
+            enter = { add() }
+        )
+    }
+    if (typing != null) androidx.compose.runtime.DisposableEffect(typing, target) {
+        typing.fallback = target
+        onDispose {
+            if (typing.fallback === target) typing.fallback = null
+            if (typing.target === target) typing.target = null
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = field,
+            onValueChange = { field = it.copy(text = it.text.replace('\n', ' ').take(max)) },
+            singleLine = true,
+            modifier = Modifier.weight(1f).focusRequester(focus).onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) typing?.target = target
+            },
+            placeholder = { Text("Add a subtask", color = EInkTheme.TextField.hintColor) },
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = EInkTheme.Typography.bodyLarge),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { add() }),
+            colors = TextFieldDefaults.outlinedTextFieldColors(
+                textColor = EInkTheme.TextField.textColor,
+                backgroundColor = EInkTheme.ModernDialog.background,
+                cursorColor = EInkTheme.Colors.primary,
+                focusedBorderColor = EInkTheme.TextField.focusedBorderColor,
+                unfocusedBorderColor = EInkTheme.TextField.borderColor
+            )
+        )
+        if (typing != null) KeyboardToggle(typing)
+        SmallActionButton("Add") { add() }
+    }
+}
+
+/** A subtask's arrow or bin; an arrow that can't be used is grey and does nothing. */
+@Composable
+private fun SubtaskButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: (() -> Unit)?) {
+    Box(
+        Modifier.size(EInkTheme.Global.touchTarget).then(if (onClick != null) Modifier.noRippleClickable { onClick() } else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            icon, contentDescription = label, modifier = Modifier.size(28.dp),
+            tint = if (onClick != null) EInkTheme.Colors.primary else EInkTheme.Button.disabledTextColor
+        )
+    }
+}
+
+@Composable
+private fun SubtaskLine(
+    subtask: TaskCardSubtask,
+    onUp: (() -> Unit)? = null, onDown: (() -> Unit)? = null, onDelete: (() -> Unit)? = null
+) {
     Row(Modifier.fillMaxWidth().heightIn(min = ROW_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(24.dp)
@@ -966,8 +1118,14 @@ private fun SubtaskLine(subtask: TaskCardSubtask) {
             subtask.words, fontSize = EInkTheme.Typography.bodyLarge,
             color = if (subtask.done) EInkTheme.Colors.darkGray else EInkTheme.Colors.primary,
             textDecoration = if (subtask.done) TextDecoration.LineThrough else null,
-            maxLines = 2, overflow = TextOverflow.Ellipsis
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
         )
+        if (onDelete != null) {
+            SubtaskButton(Icons.Default.KeyboardArrowUp, "Move ${subtask.words} up", onUp)
+            SubtaskButton(Icons.Default.KeyboardArrowDown, "Move ${subtask.words} down", onDown)
+            SubtaskButton(Icons.Default.Delete, "Delete ${subtask.words}", onDelete)
+        }
     }
     Thin()
 }

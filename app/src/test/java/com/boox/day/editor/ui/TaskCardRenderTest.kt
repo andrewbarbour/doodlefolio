@@ -111,6 +111,13 @@ abstract class TaskCardRenderBase(private val device: String) {
         render("10-repeat-start", seriesCard, TaskCardScreen.RepeatStart, title, null)
         render("11-repeat-end", seriesCard, TaskCardScreen.RepeatEnd, title, null)
         render("12-subtasks", typedCard, TaskCardScreen.Subtasks, title, null)
+        val editable = TaskCardActions(
+            onEditText = {}, onConvertToText = {}, onPriorityChange = {}, onSaveDue = {}, onClearDue = {}, onShowDay = {},
+            onReminderChange = {}, onSaveRepeat = {}, onPauseRepeat = {}, onStopRepeat = {}, onBreakDown = {},
+            onDelete = {}, onMove = {}, onDismiss = {}, subtasks = SubtaskActions({ _, _ -> }, { _, _ -> }, {})
+        )
+        render("12b-subtasks-edit", typedCard, TaskCardScreen.Subtasks, title, null, editable)
+        render("12c-subtasks-edit-none", typedCard.copy(subtasks = emptyList()), TaskCardScreen.Subtasks, title, null, editable)
         render("13-main-subtask", TaskCardData(
             typed.copy(parentTaskId = "parent", typedText = "Find the insurance card", priority = "", dueDay = "2026-10-29"),
             null, "Subtasks cannot repeat on their own yet.", emptyList(), "Call the dentist about Tuesday"

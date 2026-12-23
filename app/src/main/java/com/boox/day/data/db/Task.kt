@@ -2805,6 +2805,120 @@ class TaskRepository(internal val context: Context) {
         return cleanedCount
     }
 
+    /** What became of a subtask change from the task card. */
+    internal enum class SubtaskResult { DONE, PAGE_FULL, FAILED }
+
+    /** Rolls a half-made subtask change back. */
+    private class SubtaskChangeRefused : IllegalStateException("Subtask change refused")
+
+    /**
+     * Adds a typed subtask under [parentId] (Dec 2026), on the row right below the group. If that row
+     * is taken, the rows from there to the next free one move down a row; with none free below, the
+     * group and the rows above it up to the nearest free one move up. All or nothing.
+     *
+     * @return the result and the parent's row id now (another one if the group moved up)
+     */
+    internal fun addSubtask(parentId: String, words: String, canvasHeight: Float): Pair<SubtaskResult, String> {
+        val text = words.trim()
+        if (text.isEmpty()) return SubtaskResult.FAILED to parentId
+        return subtaskChange(parentId) {
+            val parent = taskDao.getById(parentId) ?: throw SubtaskChangeRefused()
+            if (parent.parentTaskId != null || TaskPagination.isReflowed(parent.dayDate)) throw SubtaskChangeRefused()
+            val last = taskDao.getChildTasks(parentId).lastOrNull() ?: parent
+            val edits = TaskEdits(AppDatabase.getDatabase(context), canvasHeight)
+            val rows = taskDao.getTasksForPage(last.dayDate, last.taskPageIndex).associateBy { it.rowIndex }
+            fun isFree(row: Int): Boolean {
+                val task = rows[row] ?: return false
+                val edit = edits.readStored(task) ?: throw SubtaskChangeRefused()  // ink still saving
+                return !edit.occupied && task.dueDay == null && task.templateId == null && task.syncTaskId == null &&
+                    task.reminderMinuteOfDay == null && task.notes.isNullOrBlank() &&
+                    !taskDao.hasChildren(task.id) && taskSyncDao.getLink(task.id) == null
+            }
+            val below = (last.rowIndex + 1 until TaskPagination.NORMAL_ROWS).firstOrNull(::isFree)
+            val above = if (below == null) (last.rowIndex - 1 downTo 0).firstOrNull(::isFree) else null
+            val (slotRow, moved) = when {
+                below != null -> last.rowIndex + 1 to
+                    shiftRows(rows, last.rowIndex + 1 until below, 1, edits, canvasHeight)
+                above != null -> last.rowIndex to
+                    shiftRows(rows, above + 1..last.rowIndex, -1, edits, canvasHeight)
+                else -> return@subtaskChange SubtaskResult.PAGE_FULL to parentId
+            }
+            val slot = rows.getValue(slotRow)
+            val newParentId = moved[parentId] ?: parentId
+            transaction.get()?.inkPages?.add(slot.pageId)
+            writeEditedRow(TaskEdit(slot, emptyMap()), text)
+            taskDao.setParentTask(slot.id, newParentId)
+            // A new step to do: a task ticked off is open again (as when one of its subtasks is unticked)
+            if (parent.isCompleted) {
+                taskDao.setCompleted(newParentId, false)
+                afterCommit { taskDao.getById(newParentId)?.takeIf { it.dueDay != null }?.let(::scheduleTaskNotificationIfEnabled) }
+            }
+            SubtaskResult.DONE to newParentId
+        }
+    }
+
+    /** Moves a subtask one place up or down among its siblings (Dec 2026): the two swap rows. */
+    internal fun moveSubtask(subtaskId: String, up: Boolean, canvasHeight: Float): SubtaskResult {
+        val parentId = taskDao.getById(subtaskId)?.parentTaskId ?: return SubtaskResult.FAILED
+        return subtaskChange(parentId) {
+            val siblings = taskDao.getChildTasks(parentId)
+            val index = siblings.indexOfFirst { it.id == subtaskId }
+            val other = siblings.getOrNull(if (up) index - 1 else index + 1)
+            if (index < 0 || other == null) throw SubtaskChangeRefused()
+            val edits = TaskEdits(AppDatabase.getDatabase(context), canvasHeight)
+            moveRows(listOf(siblings[index] to other, other to siblings[index]), edits, canvasHeight)
+            SubtaskResult.DONE to parentId
+        }.first
+    }
+
+    private fun subtaskChange(
+        parentId: String,
+        block: () -> Pair<SubtaskResult, String>
+    ): Pair<SubtaskResult, String> {
+        val day = taskDao.getDayDateById(parentId) ?: return SubtaskResult.FAILED to parentId
+        val result = try {
+            inTransaction(block)
+        } catch (e: Exception) {
+            Log.w(TAG, "SUBTASK: not changed: ${e.message}")
+            SubtaskResult.FAILED to parentId
+        }
+        invalidateTaskCache(day)
+        if (result.first == SubtaskResult.DONE) _taskChanged.tryEmit(day)
+        return result
+    }
+
+    /** Moves the tasks on [range] by [by] rows (one of them onto a free row). Returns old to new row ids. */
+    private fun shiftRows(
+        rows: Map<Int, Task>, range: IntRange, by: Int, edits: TaskEdits, canvasHeight: Float
+    ): Map<String, String> {
+        val moves = range.map { row ->
+            (rows[row] ?: throw SubtaskChangeRefused()) to (rows[row + by] ?: throw SubtaskChangeRefused())
+        }
+        moveRows(moves, edits, canvasHeight)
+        return moves.associate { (from, to) -> from.id to to.id }
+    }
+
+    /**
+     * Moves whole tasks between rows with Sort's checked move, then links every group again: Sort
+     * unlinks a subtask whose parent isn't in the same move, and the other way round.
+     */
+    private fun moveRows(moves: List<Pair<Task, Task>>, edits: TaskEdits, canvasHeight: Float) {
+        if (moves.isEmpty()) return
+        val newIds = moves.associate { (from, to) -> from.id to to.id }
+        val links = moves.flatMap { (from, _) ->
+            taskDao.getChildTasks(from.id).map { it.id to from.id } +
+                listOfNotNull(from.parentTaskId?.let { from.id to it })
+        }.distinct()
+        val items = moves.map { (from, to) ->
+            TaskReorderItem(
+                source = edits.readStored(from) ?: throw SubtaskChangeRefused(),
+                targetPageIndex = to.taskPageIndex, targetRowIndex = to.rowIndex, targetTaskId = to.id
+            )
+        }
+        if (!reorderTasksWithStrokes(moves.first().first.dayDate, items, canvasHeight)) throw SubtaskChangeRefused()
+        for ((child, parent) in links) taskDao.setParentTask(newIds[child] ?: child, newIds[parent] ?: parent)
+    }
+
     /**
      * Delete a child task (subtask) and compact remaining siblings upward.
      *

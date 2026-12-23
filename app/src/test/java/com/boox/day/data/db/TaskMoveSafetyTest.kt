@@ -257,6 +257,87 @@ class TaskMoveSafetyTest {
         assertTrue(tasks.getTasksForDay(SOURCE).all { it.parentTaskId == null })
     }
 
+    private fun words() = tasks.getTasksForDay(SOURCE).associate { it.rowIndex to it.typedText }.filterValues { it != null }
+
+    private fun subtaskWords(parentId: String) = tasks.getChildTasks(parentId).map { it.typedText }
+
+    @Test
+    fun aNewSubtaskGoesUnderTheGroupAndTheTasksBelowMakeRoom() {
+        val rows = familyOnSource()
+        // Row 4 is another task with a subtask on row 5; Call mom (row 3) has a due day
+        repo.setTypedText(rows[4].id, "Paint room")
+        repo.setTypedText(rows[5].id, "Buy paint")
+        repo.setParentTask(rows[5].id, rows[4].id)
+        repo.setDueDay(rows[3].id, "2026-11-10", CANVAS_HEIGHT)
+
+        val (result, parentId) = repo.addSubtask(rows[0].id, " Pack bags ", CANVAS_HEIGHT)
+
+        assertEquals(TaskRepository.SubtaskResult.DONE, result)
+        assertEquals(rows[0].id, parentId)
+        assertEquals(listOf("Book hotel", "Buy tickets", "Pack bags"), subtaskWords(parentId))
+        assertEquals(
+            mapOf(0 to "Plan trip", 1 to "Book hotel", 2 to "Buy tickets", 3 to "Pack bags", 4 to "Call mom", 5 to "Paint room", 6 to "Buy paint"),
+            words()
+        )
+        assertEquals("2026-11-10", tasks.getById(rows[4].id)?.dueDay)
+        assertEquals(null, tasks.getById(rows[3].id)?.dueDay)
+        assertEquals(listOf("Buy paint"), subtaskWords(rows[5].id))
+    }
+
+    @Test
+    fun aTasksFirstSubtaskGoesOnTheFreeRowBelowAndReopensIt() {
+        val rows = repo.getOrCreateTasksForPage(SOURCE, 0).first
+        repo.setTypedText(rows[2].id, "Plan trip")
+        repo.setCompleted(rows[2].id, true)
+
+        assertEquals(TaskRepository.SubtaskResult.DONE, repo.addSubtask(rows[2].id, "Book hotel", CANVAS_HEIGHT).first)
+
+        assertEquals(mapOf(2 to "Plan trip", 3 to "Book hotel"), words())
+        assertEquals(rows[2].id, tasks.getById(rows[3].id)?.parentTaskId)
+        assertEquals(false, tasks.getById(rows[2].id)?.isCompleted)
+    }
+
+    @Test
+    fun atTheBottomOfThePageTheGroupMovesUpAndAFullPageIsLeftAlone() {
+        val rows = repo.getOrCreateTasksForPage(SOURCE, 0).first
+        for (row in 1..9) repo.setTypedText(rows[row].id, "Task $row")
+        repo.setParentTask(rows[9].id, rows[8].id)
+
+        val (result, parentId) = repo.addSubtask(rows[8].id, "New step", CANVAS_HEIGHT)
+
+        assertEquals(TaskRepository.SubtaskResult.DONE, result)
+        assertEquals(rows[7].id, parentId)
+        assertEquals(listOf("Task 9", "New step"), subtaskWords(parentId))
+        assertEquals((1..9).associate { it - 1 to "Task $it" } + (9 to "New step"), words())
+
+        val before = tasks.getTasksForDay(SOURCE)
+        assertEquals(TaskRepository.SubtaskResult.PAGE_FULL, repo.addSubtask(parentId, "One more", CANVAS_HEIGHT).first)
+        assertEquals(before, tasks.getTasksForDay(SOURCE))
+    }
+
+    @Test
+    fun movingASubtaskSwapsItWithItsNeighbourInkAndAll() {
+        val rows = familyOnSource()
+        // Handwriting on row 1 (Book hotel): its middle, in the row bounds the app uses
+        val bounds = com.boox.day.editor.utils.calculateRowBounds(1, CANVAS_HEIGHT, 10)
+        val y = (bounds.topY + bounds.bottomY) / 2
+        val dao = AppDatabase.getDatabase(context).strokeDao()
+        dao.create(Stroke(size = 4f, pen = Pen.BALLPEN, top = y - 2, bottom = y + 2, left = 20f, right = 200f,
+            points = listOf(StrokePoint(20f, y), StrokePoint(200f, y)), pageId = rows[1].pageId))
+
+        assertEquals(TaskRepository.SubtaskResult.DONE, repo.moveSubtask(rows[1].id, up = false, CANVAS_HEIGHT))
+
+        assertEquals(listOf("Buy tickets", "Book hotel"), subtaskWords(rows[0].id))
+        assertEquals("A", tasks.getById(rows[1].id)?.priority)
+        val moved = com.boox.day.editor.utils.calculateRowBounds(2, CANVAS_HEIGHT, 10)
+        val ink = dao.getAllForPage(rows[1].pageId).single()
+        assertTrue("${ink.top}..${ink.bottom} in row 2", ink.top >= moved.topY && ink.bottom <= moved.bottomY)
+        // The first can't go up, the last can't go down
+        assertEquals(TaskRepository.SubtaskResult.FAILED, repo.moveSubtask(rows[1].id, up = true, CANVAS_HEIGHT))
+        assertEquals(TaskRepository.SubtaskResult.FAILED, repo.moveSubtask(rows[2].id, up = false, CANVAS_HEIGHT))
+        assertEquals(listOf("Buy tickets", "Book hotel"), subtaskWords(rows[0].id))
+    }
+
     @Test
     fun aDayOpenedByTwoLoadersAtOnceGetsItsRowsOnce() {
         // What two loaders do on a new day: both saw no rows, so both create page 0.

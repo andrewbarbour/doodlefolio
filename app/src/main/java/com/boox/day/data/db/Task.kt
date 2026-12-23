@@ -2629,6 +2629,19 @@ class TaskRepository(internal val context: Context) {
     }
 
     /**
+     * Deletes a parent task, all or nothing (Dec 2026). With [deleteSubtasks] its subtasks go too;
+     * without, they stay on their rows as regular tasks ([clearTaskSlot] unlinks them).
+     */
+    fun deleteParentTask(task: Task, canvasHeight: Float, deleteSubtasks: Boolean) {
+        inTransaction {
+            if (deleteSubtasks) {
+                for (subtask in taskDao.getChildTasks(task.id)) clearTaskSlot(subtask, canvasHeight)
+            }
+            clearTaskSlot(task, canvasHeight)
+        }
+    }
+
+    /**
      * Clear a task slot completely (metadata + strokes + notifications).
      * Resets ALL user-facing fields and deletes any strokes in the row bounds.
      * If this task was a parent, its children become orphans (parentTaskId cleared).

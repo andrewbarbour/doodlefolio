@@ -7,15 +7,20 @@ import com.boox.day.ui.noRippleClickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import com.boox.day.data.db.Task
 import com.boox.day.ui.components.EinkPrimaryButton
 import com.boox.day.ui.components.EinkSecondaryButton
 import com.boox.day.ui.theme.EInkTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Dialog for moving a task to a different date.
@@ -173,6 +178,88 @@ internal fun ChildTaskDialogContent(
                 }
             }
         }
+    }
+}
+
+/**
+ * Asks before deleting a task (Dec 2026). A task with subtasks gets a third way out: delete them
+ * too, keep them as regular tasks, or cancel. Shows once [subtasksOf] has answered.
+ */
+@Composable
+fun DeleteTaskDialog(
+    task: Task,
+    subtasksOf: (String) -> List<Task>,
+    onDelete: (subtasks: List<Task>, deleteSubtasks: Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val loaded by produceState<List<Task>?>(null, task.id) {
+        value = withContext(Dispatchers.IO) { subtasksOf(task.id) }
+    }
+    val subtasks = loaded ?: return
+    if (subtasks.isEmpty()) {
+        ConfirmationDialog(
+            title = "Delete this task?",
+            message = "Its handwriting, text, due date and reminder are removed.",
+            confirmText = "Delete Task",
+            isDestructive = true,
+            onConfirm = { onDelete(emptyList(), false) },
+            onDismiss = onDismiss
+        )
+        return
+    }
+    Popup(
+        alignment = Alignment.Center,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)
+    ) {
+        DeleteParentTaskContent(
+            subtaskCount = subtasks.size,
+            onYes = { onDelete(subtasks, true) },
+            onNo = { onDelete(subtasks, false) },
+            onCancel = onDismiss
+        )
+    }
+}
+
+@Composable
+internal fun DeleteParentTaskContent(
+    subtaskCount: Int,
+    onYes: () -> Unit,
+    onNo: () -> Unit,
+    onCancel: () -> Unit
+) {
+    val one = subtaskCount == 1
+    Column(
+        modifier = Modifier
+            .width(minOf(EInkTheme.PopupPanel.width, EInkTheme.PopupOverlay.width))
+            .background(EInkTheme.ModernDialog.background, RoundedCornerShape(EInkTheme.Global.cornerRadius))
+            .border(EInkTheme.ModernDialog.borderWidth, EInkTheme.ModernDialog.borderColor, RoundedCornerShape(EInkTheme.Global.cornerRadius))
+            .padding(EInkTheme.ModernDialog.padding),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = if (one) "Delete its subtask too?" else "Delete its $subtaskCount subtasks too?",
+            fontSize = EInkTheme.ModernDialog.titleFontSize,
+            fontWeight = FontWeight.Bold,
+            color = EInkTheme.ModernDialog.titleColor
+        )
+        Text(
+            text = if (one) "The task will be deleted. If you choose No, its subtask stays as a regular task."
+            else "The task will be deleted. If you choose No, its subtasks stay as regular tasks.",
+            fontSize = EInkTheme.Typography.bodyMedium,
+            color = EInkTheme.Colors.darkGray,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+        EinkPrimaryButton(
+            text = "Yes, Delete All", onClick = onYes, width = 0.dp, modifier = Modifier.fillMaxWidth()
+        )
+        EinkSecondaryButton(
+            text = if (one) "No, Keep Subtask" else "No, Keep Subtasks",
+            onClick = onNo, width = 0.dp, modifier = Modifier.fillMaxWidth()
+        )
+        EinkSecondaryButton(
+            text = "Cancel", onClick = onCancel, width = 0.dp, modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 

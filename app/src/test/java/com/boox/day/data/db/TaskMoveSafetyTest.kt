@@ -219,6 +219,44 @@ class TaskMoveSafetyTest {
         assertTrue(AppDatabase.getDatabase(context).strokeDao().getAllForPage(pageId).isEmpty())
     }
 
+    /** Parent on row 0, subtasks on rows 1 and 2, an unrelated task on row 3. */
+    private fun familyOnSource(): List<Task> {
+        val (rows, _) = repo.getOrCreateTasksForPage(SOURCE, 0)
+        listOf("Plan trip", "Book hotel", "Buy tickets", "Call mom").forEachIndexed { i, words ->
+            repo.setTypedText(rows[i].id, words)
+        }
+        repo.setParentTask(rows[1].id, rows[0].id)
+        repo.setParentTask(rows[2].id, rows[0].id)
+        repo.setPriority(rows[2].id, "A")
+        return rows
+    }
+
+    @Test
+    fun deletingAParentCanKeepItsSubtasksAsRegularTasks() {
+        val rows = familyOnSource()
+
+        repo.deleteParentTask(tasks.getById(rows[0].id)!!, CANVAS_HEIGHT, deleteSubtasks = false)
+
+        assertEquals(null, tasks.getById(rows[0].id)?.typedText)
+        val hotel = tasks.getById(rows[1].id)!!
+        val tickets = tasks.getById(rows[2].id)!!
+        assertEquals("Book hotel", hotel.typedText)
+        assertEquals("Buy tickets", tickets.typedText)
+        assertEquals("A", tickets.priority)
+        assertEquals(listOf(null, null), listOf(hotel.parentTaskId, tickets.parentTaskId))
+        assertEquals(listOf(hotel), repo.getTaskGroup(hotel.id))
+    }
+
+    @Test
+    fun deletingAParentWithItsSubtasksLeavesOtherTasksAlone() {
+        val rows = familyOnSource()
+
+        repo.deleteParentTask(tasks.getById(rows[0].id)!!, CANVAS_HEIGHT, deleteSubtasks = true)
+
+        assertEquals(listOf("Call mom"), tasks.getTasksForDay(SOURCE).mapNotNull { it.typedText })
+        assertTrue(tasks.getTasksForDay(SOURCE).all { it.parentTaskId == null })
+    }
+
     @Test
     fun aDayOpenedByTwoLoadersAtOnceGetsItsRowsOnce() {
         // What two loaders do on a new day: both saw no rows, so both create page 0.

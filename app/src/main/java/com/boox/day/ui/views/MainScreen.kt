@@ -1162,11 +1162,14 @@ fun MainScreen(
         scope.launch(Dispatchers.IO) { appRepository.taskRepository.setCompleted(task.id, true) }
     }
 
-    fun reviewDelete(task: Task) {
+    fun reviewDelete(task: Task, subtasks: List<Task>, deleteSubtasks: Boolean) {
         removeFromReview(task)
+        if (deleteSubtasks) subtasks.forEach { removeFromReview(it) }
         scope.launch(Dispatchers.IO) {
-            appRepository.taskRepository.clearTaskSlot(task, GlobalAppSettings.tasksCanvasHeight)
-            TaskTextIndexer.getInstanceOrNull()?.indexNow(task.dayDate, task.taskPageIndex, task.pageId)
+            appRepository.taskRepository.deleteParentTask(task, GlobalAppSettings.tasksCanvasHeight, deleteSubtasks)
+            (subtasks + task).distinctBy { it.pageId }.forEach {
+                TaskTextIndexer.getInstanceOrNull()?.indexNow(it.dayDate, it.taskPageIndex, it.pageId)
+            }
         }
     }
 
@@ -3640,14 +3643,12 @@ fun MainScreen(
             )
         }
         reviewDeleteTask?.let { task ->
-            com.boox.day.editor.ui.ConfirmationDialog(
-                title = "Delete this task?",
-                message = "Its handwriting, text, due date and reminder are removed.",
-                confirmText = "Delete Task",
-                isDestructive = true,
-                onConfirm = {
+            com.boox.day.editor.ui.DeleteTaskDialog(
+                task = task,
+                subtasksOf = { appRepository.taskRepository.getChildTasks(it) },
+                onDelete = { subtasks, deleteSubtasks ->
                     reviewDeleteTask = null
-                    reviewDelete(task)
+                    reviewDelete(task, subtasks, deleteSubtasks)
                 },
                 onDismiss = { reviewDeleteTask = null }
             )
@@ -5911,9 +5912,14 @@ private fun PersistentCanvasHost(
                                 edits.read(task, tasksNormalHeight) { edits.typing = it }
                             },
                             onLongPressRow = { task ->
-                                // Clear the task slot
-                                onTaskCleared(task)
                                 scope.launch(Dispatchers.IO) {
+                                    // A task with subtasks asks what happens to them first
+                                    if (appRepository.taskRepository.getChildTasks(task.id).isNotEmpty()) {
+                                        withContext(Dispatchers.Main) { taskPendingDelete = task }
+                                        return@launch
+                                    }
+                                    // Clear the task slot
+                                    withContext(Dispatchers.Main) { onTaskCleared(task) }
                                     appRepository.taskRepository.clearTaskSlot(task, tasksNormalHeight)
                                     withContext(Dispatchers.Main) {
                                         snackManager.displaySnack(SnackConf(text = "Task cleared successfully", duration = SnackConf.DURATION_STANDARD))
@@ -6229,12 +6235,10 @@ private fun PersistentCanvasHost(
             }
 
             taskPendingDelete?.let { toDelete ->
-                com.boox.day.editor.ui.ConfirmationDialog(
-                    title = "Delete this task?",
-                    message = "Its handwriting, text, due date and reminder are removed.",
-                    confirmText = "Delete Task",
-                    isDestructive = true,
-                    onConfirm = {
+                com.boox.day.editor.ui.DeleteTaskDialog(
+                    task = toDelete,
+                    subtasksOf = { appRepository.taskRepository.getChildTasks(it) },
+                    onDelete = { subtasks, deleteSubtasks ->
                         taskPendingDelete = null
                         val dayDate = toDelete.dayDate
                         val pageIndex = toDelete.taskPageIndex
@@ -6253,10 +6257,19 @@ private fun PersistentCanvasHost(
                             // Task: clear its row (as the task management dialog does)
                             onTaskCleared(toDelete)
                             scope.launch(Dispatchers.IO) {
-                                appRepository.taskRepository.clearTaskSlot(toDelete, tasksNormalHeight)
-                                TaskTextIndexer.getInstanceOrNull()?.indexNow(dayDate, pageIndex, pageId)
+                                appRepository.taskRepository.deleteParentTask(toDelete, tasksNormalHeight, deleteSubtasks)
+                                (subtasks + toDelete).distinctBy { it.pageId }.forEach {
+                                    TaskTextIndexer.getInstanceOrNull()?.indexNow(it.dayDate, it.taskPageIndex, it.pageId)
+                                }
                                 withContext(Dispatchers.Main) {
-                                    snackManager.displaySnack(SnackConf(text = "Task deleted", duration = SnackConf.DURATION_STANDARD))
+                                    // The subtasks' rows changed too (gone, or regular tasks now)
+                                    if (subtasks.isNotEmpty()) onTasksNeedRefresh?.invoke(null)
+                                    val done = when {
+                                        subtasks.isEmpty() -> "Task deleted"
+                                        deleteSubtasks -> "Task and subtasks deleted"
+                                        else -> "Task deleted, subtasks kept"
+                                    }
+                                    snackManager.displaySnack(SnackConf(text = done, duration = SnackConf.DURATION_STANDARD))
                                 }
                             }
                         }

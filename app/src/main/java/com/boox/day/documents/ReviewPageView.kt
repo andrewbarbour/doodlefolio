@@ -23,6 +23,15 @@ import com.boox.day.data.db.TextAnnotation
 import com.boox.day.data.model.SimplePointF
 import com.boox.day.editor.drawing.drawStroke
 import com.boox.day.editor.drawing.highlighterInk
+import com.boox.day.editor.state.ONE_FINGER_TOUCH_TAP_TIME
+import com.boox.day.editor.state.PAN_PEN_GUARD_MS
+import com.boox.day.editor.state.PanAxis
+import com.boox.day.editor.state.SWIPE_THRESHOLD
+import com.boox.day.editor.state.TAP_MOVEMENT_TOLERANCE
+import com.boox.day.editor.state.constrain
+import com.boox.day.editor.state.isTwoFingerPan
+import com.boox.day.editor.state.panAxis
+import com.boox.day.editor.state.panStartPx
 import com.boox.day.editor.utils.Pen
 import com.boox.day.editor.utils.PreciseEraser
 import java.util.UUID
@@ -40,9 +49,9 @@ enum class ReviewTool(val label: String) {
 data class MarkStyle(val color: Int, val width: Float)
 
 /**
- * One PDF page to write on (Dec 2026). The pen uses the tool in hand; a finger moves the page: one
- * finger pans, two zoom, and a swipe across a page that fits turns it. A finger never draws, so a
- * resting hand leaves no marks.
+ * One PDF page to write on (Dec 2026). The pen uses the tool in hand. Fingers follow the Memos page's
+ * rules: two moving together move the page (apart, they zoom it), one swipes to turn a page that fits
+ * or taps a comment. A finger never draws, and a hand resting next to the pen does nothing.
  *
  * The page and its saved marks are drawn once into [content], as big as the view; while the pen is
  * down only the new line is drawn over it, so writing stays quick however full the page is.
@@ -62,6 +71,7 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
     }
 
     private val density = resources.displayMetrics.density
+    private val panStart = panStartPx()
     private fun dp(v: Float) = v * density
 
     var tool = ReviewTool.PEN
@@ -160,7 +170,7 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
         post { shareBounds() }
     }
 
-    /** Fingers move the page even while the app only takes the pen. */
+    /** Two fingers move the page even while the app only takes the pen: nothing else reaches its lower half. */
     private fun shareBounds() {
         if (!isAttachedToWindow) return
         val at = IntArray(2).also(::getLocationOnScreen)
@@ -333,32 +343,44 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (pageHeight <= 0f) return true
         val i = e.actionIndex
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+            // Everything has lifted, even if an end was never reported
+            if (pen != null) cancelPen(e.eventTime)
+            finger = null
+            fingersSpent = false
+        }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 if (pen != null) return true
                 if (isPen(e.getToolType(i))) {
-                    if (moved()) settle()
-                    finger = null
+                    dropFingers() // a palm that landed before the pen
                     penDown(e, i)
-                } else fingerDown(e)
+                } else fingerDown(e, i)
             }
             MotionEvent.ACTION_MOVE -> pen?.let { penMove(e, it) } ?: fingerMove(e)
             MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> {
                 val down = pen
                 if (down != null) {
-                    if (e.getPointerId(i) == down.pointerId) penUp(e, i, down)
-                } else fingerUp(e, last = e.actionMasked == MotionEvent.ACTION_UP)
+                    if (e.getPointerId(i) == down.pointerId) {
+                        // The system took the contact back: no line, as on the Memos page
+                        if (e.flags and MotionEvent.FLAG_CANCELED != 0) cancelPen(e.eventTime) else penUp(e, i, down)
+                    }
+                } else fingerUp(e, i, last = e.actionMasked == MotionEvent.ACTION_UP)
             }
             MotionEvent.ACTION_CANCEL -> {
-                pen = null
-                moveX = 0f; moveY = 0f; resize = 1f
-                textPreview = emptyList()
-                if (moved()) settle()
-                finger = null
-                invalidate()
+                if (pen != null) cancelPen(e.eventTime)
+                dropFingers()
             }
         }
         return true
+    }
+
+    private fun cancelPen(at: Long) {
+        pen = null
+        penLiftedAt = at
+        moveX = 0f; moveY = 0f; resize = 1f
+        textPreview = emptyList()
+        invalidate()
     }
 
     private fun isPen(type: Int) = type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER
@@ -410,6 +432,7 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
     private fun penUp(e: MotionEvent, i: Int, pen: PenDown) {
         pen.add(e.getX(i), e.getY(i), e.getPressure(i).coerceAtLeast(0.01f), e.eventTime)
         this.pen = null
+        penLiftedAt = e.eventTime
         val from = pen.points.first()
         val to = pen.points.last()
         val tapped = isTap(pen.points, dp(8f) / scale)
@@ -480,57 +503,104 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
     }
 
     // ── Fingers ──
+    // The Memos page's rules (MemoPanGesture, EditorGestureReceiver), so a resting hand does the same
+    // here as there: nothing.
 
-    private class Finger(val startX: Float, val startY: Float, var x: Float, var y: Float, var spread: Float, var several: Boolean)
+    private enum class Moving { NOT_YET, PAN, ZOOM }
+
+    private class Finger(val at: Long) {
+        val landed = HashMap<Int, Offset>()
+        var several = false
+        var moving = Moving.NOT_YET
+        var axis = PanAxis.Free
+        var centre = Offset.Zero
+        var spread = 0f
+    }
 
     private var finger: Finger? = null
 
-    private fun centre(e: MotionEvent, without: Int = -1): Triple<Float, Float, Float> {
+    /** The pen came down, or a gesture ended with a finger still down: these fingers do nothing more until all have lifted. */
+    private var fingersSpent = false
+    private var penLiftedAt = Long.MIN_VALUE / 2
+
+    private fun penAtRest(at: Long) = pen == null && at - penLiftedAt >= PAN_PEN_GUARD_MS
+
+    private fun measure(e: MotionEvent, now: Finger, without: Int = -1) {
         val used = (0 until e.pointerCount).filter { it != without }
         val x = used.map { e.getX(it) }.average().toFloat()
         val y = used.map { e.getY(it) }.average().toFloat()
-        return Triple(x, y, if (used.size < 2) 0f else used.map { hypot(e.getX(it) - x, e.getY(it) - y) }.average().toFloat())
+        now.centre = Offset(x, y)
+        now.spread = if (used.size < 2) 0f else used.map { hypot(e.getX(it) - x, e.getY(it) - y) }.average().toFloat()
     }
 
-    private fun fingerDown(e: MotionEvent) {
-        val (x, y, spread) = centre(e)
-        val now = finger
-        if (now == null) finger = Finger(x, y, x, y, spread, false)
-        else { now.x = x; now.y = y; now.spread = spread; now.several = true }
+    private fun fingerDown(e: MotionEvent, i: Int) {
+        if (fingersSpent) return
+        val now = finger ?: Finger(e.eventTime).also { finger = it }
+        now.landed[e.getPointerId(i)] = Offset(e.getX(i), e.getY(i))
+        now.several = now.landed.size > 1
+        measure(e, now)
     }
 
     private fun fingerMove(e: MotionEvent) {
         val now = finger ?: return
-        val (x, y, spread) = centre(e)
-        if (spread > 0f && now.spread > 0f) {
-            val next = (scale * spread / now.spread).coerceIn(wholeScale(), wholeScale() * MAX_ZOOM)
-            panX = x - (now.x - panX) * next / scale
-            panY = y - (now.y - panY) * next / scale
-            scale = next
-        } else {
-            panX += x - now.x
-            panY += y - now.y
+        val from = now.centre
+        val spread = now.spread
+        measure(e, now)
+        if (now.moving == Moving.NOT_YET) {
+            startMoving(e, now)
+            return
         }
-        now.x = x; now.y = y; now.spread = spread
+        val delta = now.centre - from
+        if (now.moving == Moving.ZOOM && spread > 0f && now.spread > 0f) {
+            val next = (scale * now.spread / spread).coerceIn(wholeScale(), wholeScale() * MAX_ZOOM)
+            panX = now.centre.x - (from.x - panX) * next / scale
+            panY = now.centre.y - (from.y - panY) * next / scale
+            scale = next
+        } else movePage(now.axis.constrain(delta))
         clampPan()
         invalidate()
     }
 
-    private fun fingerUp(e: MotionEvent, last: Boolean) {
+    /** Both fingers must have gone [panStartPx], with the pen at rest: together they move the page, apart they zoom it. */
+    private fun startMoving(e: MotionEvent, now: Finger) {
+        val travels = (0 until e.pointerCount).mapNotNull { p -> now.landed[e.getPointerId(p)]?.let { Offset(e.getX(p), e.getY(p)) - it } }
+        if (travels.size != 2 || travels.any { it.getDistance() < panStart } || !penAtRest(e.eventTime)) return
+        if (isTwoFingerPan(travels, panStart)) {
+            val travel = (travels[0] + travels[1]) / 2f
+            now.moving = Moving.PAN
+            now.axis = panAxis(travel)
+            movePage(now.axis.constrain(travel)) // the page catches up
+            clampPan()
+            invalidate()
+        } else now.moving = Moving.ZOOM
+    }
+
+    private fun movePage(by: Offset) { panX += by.x; panY += by.y }
+
+    private fun dropFingers() {
+        finger = null
+        fingersSpent = true
+        if (moved()) settle()
+    }
+
+    private fun fingerUp(e: MotionEvent, i: Int, last: Boolean) {
         val now = finger ?: return
+        // The system took it back: it was a palm
+        if (e.flags and MotionEvent.FLAG_CANCELED != 0) return dropFingers()
         if (!last) {
-            val (x, y, spread) = centre(e, without = e.actionIndex)
-            now.x = x; now.y = y; now.spread = spread
+            if (now.moving == Moving.NOT_YET) dropFingers() else measure(e, now, without = i)
             return
         }
         finger = null
-        val dx = e.x - now.startX
-        val dy = e.y - now.startY
         if (moved()) settle()
-        if (now.several) return
-        if (hypot(dx, dy) < dp(8f)) {
-            noteAt((e.x - panX) / scale, (e.y - panY) / scale)?.let(events::onOpenNote)
-        } else if (pageWidthPx() <= width + 1f && abs(dx) > dp(60f) && abs(dx) > abs(dy) * 1.5f) {
+        // One finger alone only taps and swipes, and with "Pen only" not even that
+        if (now.several || now.moving != Moving.NOT_YET || PenOnlyTouch.on || !penAtRest(now.at)) return
+        val start = now.landed[e.getPointerId(i)] ?: return
+        val dx = e.getX(i) - start.x
+        val dy = e.getY(i) - start.y
+        if (hypot(dx, dy) < TAP_MOVEMENT_TOLERANCE) {
+            if (e.eventTime - now.at < ONE_FINGER_TOUCH_TAP_TIME) noteAt((e.getX(i) - panX) / scale, (e.getY(i) - panY) / scale)?.let(events::onOpenNote)
+        } else if (pageWidthPx() <= width + 1f && abs(dx) > SWIPE_THRESHOLD && abs(dx) > abs(dy) * 1.5f) {
             events.onTurn(if (dx < 0) 1 else -1)
         }
     }

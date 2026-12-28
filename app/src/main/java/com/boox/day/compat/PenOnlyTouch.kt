@@ -56,7 +56,7 @@ object PenOnlyTouch {
     /** The selected text box (with its corners) in the main window: a finger may move it too (18 Dec 2026). */
     @Volatile var textBoxBounds: android.graphics.RectF? = null
 
-    /** The open document's page, on the screen: fingers move and zoom it, and never draw (Dec 2026). */
+    /** The open document's page, on the screen: two fingers move and zoom it, one does nothing (Dec 2026). */
     @Volatile var documentPage: android.graphics.RectF? = null
 
     /** The open document's Back button, on the screen: a finger may press it too (Dec 2026). */

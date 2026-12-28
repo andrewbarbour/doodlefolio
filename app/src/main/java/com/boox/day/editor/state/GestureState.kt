@@ -21,8 +21,8 @@ import kotlin.math.sqrt
 // 300ms was too short - holding the device triggered selection mode constantly,
 // flooding the screen with "Selection mode!" snackbars. 1200ms requires intentional hold.
 const val HOLD_THRESHOLD_MS = 1200
-private const val ONE_FINGER_TOUCH_TAP_TIME = 100L
-private const val TAP_MOVEMENT_TOLERANCE = 15f
+internal const val ONE_FINGER_TOUCH_TAP_TIME = 100L
+internal const val TAP_MOVEMENT_TOLERANCE = 15f
 private const val SWIPE_THRESHOLD_SMOOTH = 100f
 private const val TWO_FINGER_TOUCH_TAP_MAX_TIME = 200L
 private const val TWO_FINGER_TOUCH_TAP_MIN_TIME = 20L

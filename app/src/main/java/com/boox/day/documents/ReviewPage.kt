@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
@@ -66,8 +68,14 @@ import com.boox.day.data.db.TaskRepository
 import com.boox.day.data.db.TextAnnotation
 import com.boox.day.diagnostics.Log
 import com.boox.day.editor.tools.strokeColor
+import com.boox.day.editor.ui.CardTyping
+import com.boox.day.editor.ui.KeyboardToggle
+import com.boox.day.editor.ui.LocalCardTyping
 import com.boox.day.editor.ui.TaskDatePickerDialog
+import com.boox.day.editor.ui.TypingTarget
 import com.boox.day.editor.ui.dictateInto
+import com.boox.day.editor.ui.typeInto
+import com.boox.day.editor.ui.typingField
 import com.boox.day.editor.utils.Pen
 import com.boox.day.editor.utils.PenSetting
 import com.boox.day.io.FileShare
@@ -428,35 +436,49 @@ private fun DeleteButton(onClick: () -> Unit) {
 
 /** A text field with a microphone, ready to type in; spoken words go where the cursor is. */
 @Composable
-private fun SpeakableField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, hint: String, minHeight: Int, maxHeight: Int = 220) {
+private fun SpeakableField(state: MutableState<TextFieldValue>, hint: String, minHeight: Int, maxHeight: Int = 220) {
+    var value by state
     var listening by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
-    // The system opens the keyboard only for the window in front, and a card that has just appeared
-    // isn't that yet: wait for it, then ask until the keyboard is up
+    val typing = LocalCardTyping.current
+    val target = remember {
+        TypingTarget(
+            read = { value },
+            edit = { op -> value = op(value) },
+            focus = { runCatching { focus.requestFocus() } },
+            enter = { value = typeInto(value, "\n") }
+        )
+    }
+    val touches = typingField(typing, target, isFallback = true)
+    // The app's keyboard opens with the card. The system one, when chosen, opens only for the window in
+    // front, and a card that has just appeared isn't that yet: wait for it, then ask until it is up
     val window = LocalWindowInfo.current
     val keyboard = LocalSoftwareKeyboardController.current
     val keyboardUp by rememberUpdatedState(keyboardHeight() > 0.dp)
     LaunchedEffect(Unit) {
+        typing?.openFor(target)
         withTimeoutOrNull(1500) { snapshotFlow { window.isWindowFocused }.first { it } }
         runCatching { focus.requestFocus() }
         repeat(4) {
-            if (keyboardUp || listening) return@LaunchedEffect
+            if (!CardTyping.useSystem || keyboardUp || listening) return@LaunchedEffect
             keyboard?.show()
             delay(200)
         }
     }
     if (listening) VoiceInputDialog(
-        onTextReceived = { words -> onChange(dictateInto(value, words, atCursor = true)); listening = false },
+        onTextReceived = { words -> value = dictateInto(value, words, atCursor = true); listening = false },
         onDismiss = { listening = false }
     )
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
-            value = value, onValueChange = onChange,
-            modifier = Modifier.weight(1f).heightIn(min = minHeight.dp, max = maxHeight.dp).focusRequester(focus),
+            value = value, onValueChange = { value = it }, interactionSource = touches,
+            modifier = Modifier.weight(1f).heightIn(min = minHeight.dp, max = maxHeight.dp).focusRequester(focus)
+                .onFocusChanged { if (it.isFocused) typing?.cursorIn(target) },
             placeholder = { Text(hint, color = EInkTheme.TextField.hintColor) },
             textStyle = TextStyle(fontSize = EInkTheme.Typography.bodyLarge),
             colors = fieldColors()
         )
+        if (typing != null) KeyboardToggle(typing)
         Box(Modifier.size(EInkTheme.Global.touchTarget).noRippleClickable { listening = true }, contentAlignment = Alignment.Center) {
             Icon(Icons.Default.Mic, contentDescription = "Speak", tint = EInkTheme.Colors.primary, modifier = Modifier.size(28.dp))
         }
@@ -470,14 +492,15 @@ private fun fieldColors() = TextFieldDefaults.outlinedTextFieldColors(
 )
 
 @Composable
-private fun CommentCard(
+internal fun CommentCard(
     title: String, text: String, onClose: () -> Unit, onSave: (String) -> Unit, onDelete: (() -> Unit)? = null, onTask: ((String) -> Unit)? = null
 ) {
-    var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    val state = remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    val field by state
     val words = field.text.trim()
     Card(onClose) {
         CardTitle(title)
-        SpeakableField(field, { field = it }, "Type or speak your comment", 120)
+        SpeakableField(state, "Type or speak your comment", 120)
         Buttons {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onDelete != null) DeleteButton(onDelete)
@@ -505,7 +528,8 @@ private fun TaskCard(session: ReviewSession, text: String, onClose: () -> Unit) 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val today = remember { LocalDate.now() }
-    var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    val state = remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    val field by state
     var day by remember { mutableStateOf(today) }
     var pickingDay by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
@@ -539,7 +563,7 @@ private fun TaskCard(session: ReviewSession, text: String, onClose: () -> Unit) 
 
     Card(onClose) {
         CardTitle("Make a task")
-        SpeakableField(field, { field = it }, "What needs doing?", 72, maxHeight = 160)
+        SpeakableField(state, "What needs doing?", 72, maxHeight = 160)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((label, date) in listOf("Today" to today, "Tomorrow" to today.plusDays(1))) {
                 if (day == date) EinkPrimaryButton(text = label, onClick = { day = date }) else EinkSecondaryButton(text = label, onClick = { day = date })

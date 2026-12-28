@@ -51,4 +51,12 @@ class CardKeyboardTest {
         val symbols = SYMBOL_ROWS.joinToString("")
         assertEquals(symbols.length, symbols.toSet().size)
     }
+
+    @Test
+    fun aSentenceStartsWithACapital() {
+        fun at(text: String) = startsSentence(TextFieldValue(text, TextRange(text.length)))
+        assertEquals(listOf(true, true, true, true, true), listOf("", "  ", "Done. ", "Why?  ", "One\n").map(::at))
+        assertEquals(listOf(false, false, false, false), listOf("Call", "Call ", "v1.", "a, ").map(::at))
+        assertEquals(true, startsSentence(TextFieldValue("Call", TextRange(0))))
+    }
 }

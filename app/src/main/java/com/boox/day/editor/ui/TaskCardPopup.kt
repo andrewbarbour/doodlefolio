@@ -4,12 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -56,10 +54,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -67,8 +63,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import com.boox.day.data.datastore.GlobalAppSettings
 import com.boox.day.data.db.RecurringTaskDraft
 import com.boox.day.data.db.RecurringTaskTemplate
@@ -76,7 +70,6 @@ import com.boox.day.data.db.Task
 import com.boox.day.data.db.TaskDueDates
 import com.boox.day.ui.components.DisabledReason
 import com.boox.day.ui.components.EinkSecondaryButton
-import com.boox.day.ui.components.keyboardHeight
 import com.boox.day.ui.dialogs.ActionButton
 import com.boox.day.ui.noRippleClickable
 import com.boox.day.ui.theme.EInkTheme
@@ -193,28 +186,6 @@ class TaskCardActions(
     val onSaveTitle: ((String) -> Unit)? = null
 )
 
-/**
- * The card's window starts at the top of the screen (Dec 2026). It is as tall as the space above the
- * on-screen keyboard; centered on the Tasks area instead, it slid under the keyboard in landscape.
- */
-private object TopOfScreen : androidx.compose.ui.window.PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: androidx.compose.ui.unit.IntRect,
-        windowSize: androidx.compose.ui.unit.IntSize,
-        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-        popupContentSize: androidx.compose.ui.unit.IntSize
-    ) = androidx.compose.ui.unit.IntOffset.Zero
-}
-
-/** Lays the content out again, and with it the popup's window, each time [height] changes. */
-private fun Modifier.measureAgainWhenChanged(height: Dp): Modifier = this.then(
-    Modifier.layout { measurable, constraints ->
-        height.roundToPx()  // captured, so a new height is a new layout step
-        val placeable = measurable.measure(constraints)
-        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-    }
-)
-
 @Composable
 fun TaskCardPopup(
     data: TaskCardData,
@@ -226,45 +197,27 @@ fun TaskCardPopup(
     actions: TaskCardActions
 ) {
     var screen by remember(data.task.id, data.startScreen) { mutableStateOf(data.startScreen) }
-    // The main window's keyboard. The card's own window ends above the keyboard, so it never hears that
-    // the keyboard closed and would stay short.
-    val screenKeyboard = keyboardHeight()
-    Popup(
-        popupPositionProvider = TopOfScreen,
-        // The content fills the window, so this is the Back key only: one screen up, then close
-        onDismissRequest = { screen.parent?.let { screen = it } ?: actions.onDismiss() },
-        properties = PopupProperties(focusable = true, dismissOnBackPress = true)
-    ) {
-        val keyboard = keyboardHeight()
-        BoxWithConstraints(
-            modifier = Modifier
-                .measureAgainWhenChanged(screenKeyboard)
-                .fillMaxSize()
-                .padding(bottom = keyboard)
-                .noRippleClickable { actions.onDismiss() },
-            contentAlignment = Alignment.Center
-        ) {
-            val availableMaxHeight = minOf(
-                EInkTheme.PopupOverlay.maxHeight,
-                (maxHeight - 24.dp).coerceAtLeast(220.dp)
-            )
-            TaskCardContent(
-                data = data,
-                titleText = titleText,
-                recognizedText = recognizedText,
-                defaultReminderMinuteOfDay = defaultReminderMinuteOfDay,
-                screen = screen,
-                onScreen = { screen = it },
-                actions = actions,
-                maxHeight = availableMaxHeight,
-                modifier = Modifier.padding(horizontal = 16.dp).noRippleClickable { }  // taps inside don't close
-            )
-        }
+    // Back: one screen up, then close
+    TypingPopup(rememberCardTyping(data.task.id), onClose = actions.onDismiss, onBack = { screen.parent?.let { screen = it } ?: actions.onDismiss() }) {
+        val availableMaxHeight = minOf(
+            EInkTheme.PopupOverlay.maxHeight,
+            (maxHeight - 24.dp).coerceAtLeast(220.dp)
+        )
+        TaskCardContent(
+            data = data,
+            titleText = titleText,
+            recognizedText = recognizedText,
+            defaultReminderMinuteOfDay = defaultReminderMinuteOfDay,
+            screen = screen,
+            onScreen = { screen = it },
+            actions = actions,
+            maxHeight = availableMaxHeight,
+            modifier = Modifier.padding(horizontal = 16.dp).noRippleClickable { }  // taps inside don't close
+        )
     }
 }
 
 /** The card without its popup (render tests draw this). */
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun TaskCardContent(
     data: TaskCardData,
@@ -293,11 +246,9 @@ fun TaskCardContent(
     val cardPadding = if (isPalma) EInkTheme.Palma.taskCardPadding else EInkTheme.ModernDialog.padding
     val labelWidth = if (isPalma) EInkTheme.Palma.taskCardLabelWidth else LABEL_WIDTH
 
-    val typing = remember(task.id) { CardTyping() }
+    val typing = LocalCardTyping.current ?: rememberCardTyping(task.id)
     // The notes as last saved from the card, for Share (the card's task row may not have reloaded yet)
     CompositionLocalProvider(LocalTaskCardLabelWidth provides labelWidth, LocalCardTyping provides typing) {
-    // While the card's own keyboard is open, the system keyboard stays shut (the fields keep their cursor)
-    InterceptPlatformTextInput(typing.imeBlocker) {
     Column(
         modifier = modifier
             // 30% wider than other popups (15 Dec 2026), so the keyboard keys are wider; narrow screens
@@ -327,10 +278,10 @@ fun TaskCardContent(
                 } else {
                     Header(title = words ?: "Handwritten task", subtitle = dayLine, italic = titleText == null && words != null, action = share, subtitleAction = move)
                 }
-                // The card keyboard takes room from the list: show its end (the notes) when it opens
+                // The keyboard takes room from the list: show its end when it opens for the notes
                 val mainScroll = rememberScrollState()
-                androidx.compose.runtime.LaunchedEffect(typing.open) {
-                    if (typing.open) {
+                androidx.compose.runtime.LaunchedEffect(typing.showing, typing.inFallback) {
+                    if (typing.showing && typing.inFallback) {
                         kotlinx.coroutines.delay(100)  // after the keyboard's first layout
                         mainScroll.scrollTo(mainScroll.maxValue)
                     }
@@ -338,8 +289,6 @@ fun TaskCardContent(
                 Body(mainScroll) {
                     MainList(data, titleText, defaultReminderMinuteOfDay, today, go, actions)
                 }
-                // Its toggle is beside the Notes date button
-                if (actions.onSaveNotes != null && typing.open) CompactKeyboard(typing)
                 Spacer(Modifier.height(EInkTheme.ModernDialog.contentSpacing))
                 Row(Modifier.fillMaxWidth()) {
                     EinkSecondaryButton(text = "Close", onClick = actions.onDismiss, modifier = Modifier.weight(0.4f))
@@ -412,10 +361,7 @@ fun TaskCardContent(
                         )
                     }
                 }
-                if (edit != null) {
-                    AddSubtaskField(task.id, edit.onAdd)
-                    if (typing.open) CompactKeyboard(typing)
-                }
+                if (edit != null) AddSubtaskField(task.id, edit.onAdd)
                 deleting?.let { subtask ->
                     ConfirmationDialog(
                         title = "Delete this subtask?",
@@ -430,7 +376,6 @@ fun TaskCardContent(
                 else Footer1({ go(TaskCardScreen.Main) }, "Back")
             }
         }
-    }
     }
     }
 }
@@ -521,22 +466,17 @@ private fun InlineNotes(task: Task, save: (String) -> Unit) {
     val typing = LocalCardTyping.current
     val target = remember(task.id) {
         TypingTarget(
+            read = { field },
             edit = { op -> field = fitTyped(op(field), NOTES_MAX, singleLine = false) },
             focus = { if (!focused) runCatching { focus.requestFocus() } },
             enter = { field = fitTyped(typeInto(field, "\n"), NOTES_MAX, singleLine = false) }
         )
     }
-    if (typing != null) androidx.compose.runtime.DisposableEffect(typing, target) {
-        typing.fallback = target
-        onDispose {
-            if (typing.fallback === target) typing.fallback = null
-            if (typing.target === target) typing.target = null
-        }
-    }
+    val touches = typingField(typing, target, isFallback = true)
 
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Notes", fontSize = EInkTheme.Typography.bodyLarge, color = EInkTheme.Colors.primary, modifier = Modifier.weight(1f))
-        // Opens and closes the card's own keyboard (above Close / Delete / Move)
+        // Opens and closes the app's keyboard, at the bottom of the screen
         if (typing != null) KeyboardToggle(typing)
         // Microphone (Dec 2026): the app's voice-to-text; the words go where the cursor was
         Box(
@@ -566,12 +506,13 @@ private fun InlineNotes(task: Task, save: (String) -> Unit) {
         value = field,
         onValueChange = { field = it.copy(text = it.text.take(NOTES_MAX)) },
         // Shorter while the card keyboard is open, so the Notes line and its buttons stay in view
-        modifier = Modifier.fillMaxWidth().heightIn(min = if (typing?.open == true) 72.dp else 120.dp)
+        modifier = Modifier.fillMaxWidth().heightIn(min = if (typing?.showing == true) 72.dp else 120.dp)
             .focusRequester(focus).onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) hadCursor = true
-                if (it.isFocused) typing?.target = target else saveNow()
+                if (it.isFocused) typing?.cursorIn(target) else saveNow()
             },
+        interactionSource = touches,
         placeholder = { Text("Details, links, anything to remember", color = EInkTheme.TextField.hintColor) },
         textStyle = androidx.compose.ui.text.TextStyle(fontSize = EInkTheme.Typography.bodyLarge),
         colors = TextFieldDefaults.outlinedTextFieldColors(
@@ -852,21 +793,21 @@ private fun EditableTitle(
         val typing = LocalCardTyping.current
         val target = remember {
             TypingTarget(
+                read = { field },
                 edit = { op -> field = fitTyped(op(field), EInkTheme.TasksTab.typedTextMaxLength, singleLine = true) },
                 focus = { runCatching { focus.requestFocus() } },
                 enter = { commit(true) }
             )
         }
-        if (typing != null) androidx.compose.runtime.DisposableEffect(typing, target) {
-            onDispose { if (typing.target === target) typing.target = null }
-        }
+        val touches = typingField(typing, target)
         OutlinedTextField(
             value = field,
             onValueChange = { field = it.copy(text = it.text.replace('\n', ' ').take(EInkTheme.TasksTab.typedTextMaxLength)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged {
-                if (it.isFocused) { hadFocus = true; typing?.target = target } else if (hadFocus) commit(false)
+                if (it.isFocused) { hadFocus = true; typing?.cursorIn(target) } else if (hadFocus) commit(false)
             },
+            interactionSource = touches,
             textStyle = androidx.compose.ui.text.TextStyle(
                 fontSize = EInkTheme.ModernDialog.titleFontSize, fontWeight = FontWeight.Bold
             ),
@@ -895,7 +836,10 @@ private fun EditableTitle(
                 unfocusedBorderColor = EInkTheme.TextField.borderColor
             )
         )
-        androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            runCatching { focus.requestFocus() }
+            typing?.openFor(target)
+        }
         // Closing the card mid-edit keeps a typed title's changes (a handwritten one stays as it was)
         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { commit(false) } }
     }
@@ -1051,18 +995,13 @@ private fun AddSubtaskField(taskId: String, onAdd: (String, () -> Unit) -> Unit)
     val typing = LocalCardTyping.current
     val target = remember {
         TypingTarget(
+            read = { field },
             edit = { op -> field = fitTyped(op(field), max, singleLine = true) },
             focus = { if (!focused) runCatching { focus.requestFocus() } },
             enter = { add() }
         )
     }
-    if (typing != null) androidx.compose.runtime.DisposableEffect(typing, target) {
-        typing.fallback = target
-        onDispose {
-            if (typing.fallback === target) typing.fallback = null
-            if (typing.target === target) typing.target = null
-        }
-    }
+    val touches = typingField(typing, target, isFallback = true)
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = field,
@@ -1070,8 +1009,9 @@ private fun AddSubtaskField(taskId: String, onAdd: (String, () -> Unit) -> Unit)
             singleLine = true,
             modifier = Modifier.weight(1f).focusRequester(focus).onFocusChanged {
                 focused = it.isFocused
-                if (it.isFocused) typing?.target = target
+                if (it.isFocused) typing?.cursorIn(target)
             },
+            interactionSource = touches,
             placeholder = { Text("Add a subtask", color = EInkTheme.TextField.hintColor) },
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = EInkTheme.Typography.bodyLarge),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),

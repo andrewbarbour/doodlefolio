@@ -24,7 +24,7 @@ Every feature request is evaluated the same way: does it make the product better
 - **Pen only mode** that ignores your hand and fingers while you write, but still lets fingers use the settings
 - **True colors**: the marker keeps its color, and the app stays readable when the tablet is in dark mode
 - **Highlighter pen** that keeps one shade where strokes overlap
-- **Faster task editing**: edit the title and notes in place, with a compact on-screen keyboard and a date stamp
+- **Faster task editing**: edit the title and notes in place, with the app's own full-width keyboard and a date stamp
 - **Task notes that sync** with Google Tasks
 - **Handwriting to text** from a button on each task row
 - **Share a task by email**, and export only the tasks you select, with or without details

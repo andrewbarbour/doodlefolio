@@ -117,8 +117,8 @@ class DockedKeyboardTest {
     private fun key(row: Int, units: Float, holdMs: Long = 20) {
         val keys = PenOnlyTouch.cardKeyboard!!
         val pad = 6f
-        val rowHeight = (keys.height() - 1 - 2 * pad) / 5
-        touch(keys.left + pad + (keys.width() - 2 * pad) * units / 10, keys.top + 1 + pad + rowHeight * (row + 0.5f), holdMs)
+        val rowHeight = (keys.height() - 2 * pad) / 5
+        touch(keys.left + pad + (keys.width() - 2 * pad) * units / 10, keys.top + pad + rowHeight * (row + 0.5f), holdMs)
     }
 
     private fun letters(words: String) = words.forEach { c ->

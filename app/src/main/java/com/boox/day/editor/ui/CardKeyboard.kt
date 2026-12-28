@@ -393,10 +393,9 @@ internal fun DockedKeyboard(typing: CardTyping) {
                 val b = at.boundsInWindow()
                 PenOnlyTouch.cardKeyboard = RectF(b.left + window[0], b.top + window[1], b.right + window[0], b.bottom + window[1])
             }
-            .background(EInkTheme.ModernDialog.background)
+            .background(EInkTheme.Colors.primary)  // black, so the white keys stand out
             .navigationBarsPadding()
     ) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(EInkTheme.Colors.primary))
         Column(Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
             KeyRow { "1234567890".forEach { c -> TextKey(c.toString()) { type(c.toString()) } } }
             KeyRow { keys(rows[0], 1f) }
@@ -466,7 +465,7 @@ private fun RowScope.IconKey(
 
 /**
  * One key. It types as it is touched, not on release, so quick typing with two hands keeps its order;
- * it is dark while held. It takes no focus: the cursor stays where it is. The gap belongs to the key,
+ * it is black with a white outline while held. It takes no focus: the cursor stays where it is. The gap belongs to the key,
  * so a tap between two keys still types.
  */
 @Composable
@@ -508,7 +507,8 @@ private fun RowScope.Key(
             }
             .padding(KEY_GAP / 2)
             .background(if (dark) EInkTheme.Colors.primary else EInkTheme.ModernDialog.background, shape)
-            .border(1.dp, EInkTheme.Colors.primary, shape),
+            // A dark key is as black as the keyboard behind it: its white outline keeps its shape
+            .border(2.dp, EInkTheme.Colors.white, shape),
         contentAlignment = Alignment.Center
     ) { content(dark) }
 }

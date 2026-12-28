@@ -795,8 +795,7 @@ fun DayHeader(
     modifier: Modifier = Modifier,
     onWeekClick: (() -> Unit)? = null,
     span: CalendarSpan? = null,
-    onSpan: ((CalendarSpan) -> Unit)? = null,
-    spans: List<CalendarSpan> = CalendarSpan.entries
+    onSpan: ((CalendarSpan) -> Unit)? = null
 ) {
     val date = remember(selectedDate) {
         try { LocalDate.parse(selectedDate) } catch (e: Exception) { null }
@@ -880,7 +879,7 @@ fun DayHeader(
                 )
             }
         }
-        if (span != null && onSpan != null) CalendarSpanSwitch(span, onSpan, spans = spans)
+        if (span != null && onSpan != null) CalendarSpanSwitch(span, onSpan)
         else onWeekClick?.let { WeekWordButton(it) }
     }
 }

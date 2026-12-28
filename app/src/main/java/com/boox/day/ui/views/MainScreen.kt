@@ -394,21 +394,19 @@ fun MainScreen(
     var quickViewOpeningDate by remember { mutableStateOf<String?>(null) }
     var palmaWeekSnapVersion by remember { mutableIntStateOf(0) }
 
-    // Events panel tab state: "events" or "due"; "due" or "done" where the panel is Due | Done
-    // (Dec 2026: the calendar area's Day view shows the events; Palma keeps Events | Due)
+    // Events panel tab state: "events", "due" or "done" (Palma keeps Events | Due)
     val dueDoneTabs = !LayoutProfiles.isPalmaScreen
     var selectedEventsTab by rememberSaveable { mutableStateOf("events") }
-    // Upright (Dec 2026): the calendar and the right panel take half the page each, and the panel has the
-    // day's events as a third tab; on its side, the calendar area has them as its Day view
-    val uprightHalves = com.boox.day.editor.ui.toolbar.isUprightScreen() && dueDoneTabs
-    val shownEventsTab = if (dueDoneTabs && !uprightHalves && selectedEventsTab == "events") "due" else selectedEventsTab
-    val panelFraction = if (uprightHalves) 0.5f else EInkTheme.EventsPanel.widthFraction
+    // The calendar and the right panel take half the page each (Dec 2026)
+    val panelFraction = 0.5f
+    // On its side the page is wide but short, so the picked day goes beside the tabs, not below them
+    val dayBesideTabs = !com.boox.day.editor.ui.toolbar.isUprightScreen() && !LayoutProfiles.isNarrowScreen
 
     // Notification permission: the reminder card asks by itself (ui/permissions/PermissionAsk, Oct 2026)
 
     // State for selected date - starts with today, survives Activity recreation (H10)
     var selectedDate by rememberSaveable { mutableStateOf(today) }
-    // Day | Week | Month in the calendar area (Dec 2026), kept between starts
+    // Week | Month in the calendar area (Dec 2026), kept between starts
     var calendarSpan by remember { mutableStateOf(com.boox.day.ui.calendar.CalendarSpan.remembered(context)) }
 
     // Palma 3: while the full-screen Month + Agenda overlay is open, keep the hidden canvas on its
@@ -2100,7 +2098,7 @@ fun MainScreen(
                     onHeaderPopupVisibleChange = { headerPopupVisible = it }
                 )
 
-                // Main content row: Calendar (60%) | Events (40%)
+                // Main content row: Calendar | Events, half each
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2128,18 +2126,14 @@ fun MainScreen(
                                 }
                             }
                         }
-                        // Upright there is no Day view here: the right panel's Events tab is the day
-                        val shownSpan = if (uprightHalves && calendarSpan == com.boox.day.ui.calendar.CalendarSpan.Day) {
-                            com.boox.day.ui.calendar.CalendarSpan.Month
-                        } else calendarSpan
-                    // Left column (60%; 56% on narrow screens; half upright): Day header + Weekday header + Calendar grid
+                    // Left column (half): Day header + Weekday header + Calendar grid
                     // (week numbers are hidden on narrow screens such as the Go 6 inside DayOfWeekHeader / CalendarGrid)
                     Column(
                         modifier = Modifier
                             .weight(1f - panelFraction)
                             .fillMaxHeight()
                     ) {
-                        // Selected day: big date, the marks of that day and the Day | Week | Month switch
+                        // Selected day: big date, the marks of that day and the Week | Month switch
                         SelectedDayHeader(
                             selectedDate = selectedDate,
                             datesWithBooxNotes = datesWithBooxNotes,
@@ -2148,18 +2142,17 @@ fun MainScreen(
                             tabManager = tabManager,
                             memosPageId = if (isMemosPageLoading) null else currentPageId,
                             tasksPageId = if (isTasksPageLoading) null else currentTaskPageId,
-                            span = shownSpan,
+                            span = calendarSpan,
                             onSpan = { span ->
                                 calendarSpan = span
                                 com.boox.day.ui.calendar.CalendarSpan.remember(context, span)
-                            },
-                            withDay = !uprightHalves
+                            }
                         )
 
                         val use24Hour = GlobalAppSettings.current.timeFormat == com.boox.day.data.datastore.AppSettings.TimeFormat.TwentyFourHour
                         val spanRefresh = Triple(datesWithEvents, eventsPanelEventsCount, noteLinkRefreshTrigger)
 
-                        if (shownSpan == com.boox.day.ui.calendar.CalendarSpan.Week) {
+                        if (calendarSpan == com.boox.day.ui.calendar.CalendarSpan.Week) {
                             com.boox.day.ui.calendar.WeekSpanView(
                                 selectedDate = selectedDate,
                                 today = today,
@@ -2170,15 +2163,6 @@ fun MainScreen(
                                 onDateSelected = pickDate,
                                 onStep = { stepDays(7L * it) },
                                 onOpenWeekPage = { com.boox.day.week.WeekUi.open(selectedDate) },
-                                modifier = Modifier.fillMaxWidth().weight(1f)
-                            )
-                        } else if (shownSpan == com.boox.day.ui.calendar.CalendarSpan.Day) {
-                            com.boox.day.ui.calendar.DaySpanView(
-                                selectedDate = selectedDate,
-                                use24Hour = use24Hour,
-                                refreshKey = spanRefresh,
-                                eventsFor = eventsViewModel::shownEventsForDay,
-                                onStep = { stepDays(it.toLong()) },
                                 modifier = Modifier.fillMaxWidth().weight(1f)
                             )
                         } else {
@@ -2224,7 +2208,7 @@ fun MainScreen(
                         }  // Month view
                     }
 
-                    // Right column (40%): Events header + Events grid in ONE bordered container
+                    // Right column (half): Events header + Events grid in ONE bordered container
                     if (!isEventsExpanded) {
                         // E-ink (15 Oct 2026): one screen pixel of solid black (about 0.5 dp: 0.53 dp on the
                         // Go 6, 0.42 dp on the Go 10.3), on the pixel grid, drawn over the panel's content and
@@ -2262,21 +2246,23 @@ fun MainScreen(
                             ) {
                                 // Isolated tabs component - won't recompose when Events panel recomposes
                                 EventsPanelTabs(
-                                    selectedTab = shownEventsTab,
+                                    selectedTab = selectedEventsTab,
                                     onTabSelected = { selectedEventsTab = it },
                                     eventsCount = eventsPanelEventsCount,  // Already an Int from count flow
                                     dueCount = eventsPanelDueCount,
-                                    doneCount = if (dueDoneTabs) eventsPanelDoneCount else null,
-                                    eventsBesideDone = uprightHalves
+                                    doneCount = eventsPanelDoneCount,
+                                    eventsBesideDone = true
                                 )
-                                // Right side: Filter icons (when connected accounts AND Events tab) OR Date label
-                                val showFilterIconsCollapsed = hasAnyExternalAccount && shownEventsTab == "events"
-                                if ((LayoutProfiles.isNarrowScreen || uprightHalves) && !showFilterIconsCollapsed) {
-                                    // Upright, the day is on the bar below the three tabs
-                                    // Narrow screens (Go 6): no date label, the day header beside this panel
-                                    // shows the selected date (Oct 2026)
-                                } else if (showFilterIconsCollapsed) {
-                                    // Source filter icons (compact for collapsed header)
+                                if (dayBesideTabs) {
+                                    // The day picked in the calendar, for all three tabs
+                                    com.boox.day.ui.calendar.DayStepper(
+                                        panelDayTitle(selectedDate, short = true),
+                                        { stepDays(it.toLong()) },
+                                        Modifier.weight(1f)
+                                    )
+                                }
+                                // Calendar filter button (when connected accounts AND Events tab)
+                                if (hasAnyExternalAccount && selectedEventsTab == "events") {
                                     CalendarSourceFilterControl(
                                         filter = sourceFilter,
                                         onToggleSource = { source ->
@@ -2291,25 +2277,14 @@ fun MainScreen(
                                         hasCalDavAccount = hasCalDavAccount,
                                         selectedDayOfMonth = selectedDate.split("-").getOrNull(2)?.toIntOrNull() ?: 1,
                                         isCompact = true,
-                                        asButton = LayoutProfiles.isNarrowScreen || uprightHalves
-                                    )
-                                } else {
-                                    // Date label (standalone mode or Due tab)
-                                    Text(
-                                        text = remember(selectedDate) {
-                                            try {
-                                                val parts = selectedDate.split("-")
-                                                val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-                                                "${months[parts[1].toInt() - 1]} ${parts[2].toInt()}, ${parts[0]}"
-                                            } catch (e: Exception) { selectedDate }
-                                        },
-                                        fontSize = EInkTheme.EventsPanel.timeFontSize,
-                                        color = Color.Black
+                                        asButton = true
                                     )
                                 }
                             }
 
-                            if (uprightHalves) {
+                            if (dayBesideTabs) {
+                                Divider(color = EInkTheme.Colors.primary, thickness = 1.dp)
+                            } else {
                                 // The day picked in the calendar, for all three tabs
                                 com.boox.day.ui.calendar.StepBar(panelDayTitle(selectedDate), { stepDays(it.toLong()) })
                             }
@@ -2326,8 +2301,8 @@ fun MainScreen(
                                 onEventClick = { event -> eventDraftState.openEventDetails(event) },
                                 noteLinkRefreshTrigger = noteLinkRefreshTrigger,
                                 isSyncing = syncInProgress,
-                                selectedEventsTab = shownEventsTab,
-                                dayList = uprightHalves,
+                                selectedEventsTab = selectedEventsTab,
+                                dayList = true,
                                 focusEventId = agenticFocusEventId,
                                 onFocusedEventShown = { agenticFocusEventId = null },
                                 onDueTaskClick = { task ->
@@ -3253,9 +3228,9 @@ fun MainScreen(
                             }
                         },
                         noteLinkRefreshTrigger = noteLinkRefreshTrigger,
-                        selectedEventsTab = shownEventsTab,
+                        selectedEventsTab = selectedEventsTab,
                         onTabSelected = { selectedEventsTab = it },
-                        dayList = uprightHalves,
+                        dayList = true,
                         onDueTaskClick = { task ->
                             // Open the task (its day, page and row) — plan T3
                             goToTask(task.id, task.dayDate, openCard = true)
@@ -3331,12 +3306,9 @@ fun MainScreen(
                         showMonthAndSync(d.year, d.monthValue - 1)
                     }
                 }
-                if (uprightHalves && tab == "events") {
+                if (dueDoneTabs && tab == "events") {
+                    // The panel's own list scrolls through the whole day (Dec 2026)
                     selectedEventsTab = "events"
-                } else if (dueDoneTabs && tab == "events") {
-                    // The day's events are in the calendar area's Day view (Dec 2026)
-                    calendarSpan = com.boox.day.ui.calendar.CalendarSpan.Day
-                    com.boox.day.ui.calendar.CalendarSpan.remember(context, calendarSpan)
                 } else {
                     selectedEventsTab = tab
                     isEventsExpanded = true
@@ -6683,8 +6655,7 @@ private fun SelectedDayHeader(
     memosPageId: String?,
     tasksPageId: String?,
     span: com.boox.day.ui.calendar.CalendarSpan? = null,
-    onSpan: ((com.boox.day.ui.calendar.CalendarSpan) -> Unit)? = null,
-    withDay: Boolean = true
+    onSpan: ((com.boox.day.ui.calendar.CalendarSpan) -> Unit)? = null
 ) {
     DayHeader(
         selectedDate = selectedDate,
@@ -6703,8 +6674,7 @@ private fun SelectedDayHeader(
         },
         onWeekClick = { com.boox.day.week.WeekUi.open(selectedDate) },
         span = span,
-        onSpan = onSpan,
-        spans = com.boox.day.ui.calendar.CalendarSpan.entries.filter { withDay || it != com.boox.day.ui.calendar.CalendarSpan.Day }
+        onSpan = onSpan
     )
 }
 
@@ -8340,14 +8310,14 @@ internal fun dueScopeLabel(selectedDate: String, today: java.time.LocalDate): St
     return "Due " + day.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.getDefault()))
 }
 
-/** "Wed 23 December 2026", the right panel's day. */
-internal fun panelDayTitle(selectedDate: String): String =
+/** "Wed 23 December 2026", or [short] "Wed 23 Dec 2026": the right panel's day. */
+internal fun panelDayTitle(selectedDate: String, short: Boolean = false): String =
     runCatching {
         java.time.LocalDate.parse(selectedDate)
-            .format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMMM yyyy", java.util.Locale.getDefault()))
+            .format(java.time.format.DateTimeFormatter.ofPattern(if (short) "EEE d MMM yyyy" else "EEE d MMMM yyyy", java.util.Locale.getDefault()))
     }.getOrDefault(selectedDate)
 
-/** The right panel's Events tab when the tablet is upright: the whole day; a tap opens the event. */
+/** The right panel's Events tab: the whole day; a tap opens the event. */
 @Composable
 private fun PanelDayEvents(
     dayPanel: DayPanelState,

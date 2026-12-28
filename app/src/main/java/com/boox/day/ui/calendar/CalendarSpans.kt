@@ -52,9 +52,9 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-/** What the calendar area shows (Dec 2026): one day, one week or the whole month. */
+/** What the calendar area shows (Dec 2026): one week or the whole month. The day is in the right panel. */
 enum class CalendarSpan(val label: String) {
-    Day("Day"), Week("Week"), Month("Month");
+    Week("Week"), Month("Month");
 
     companion object {
         private const val PREFS = "calendar_span"
@@ -75,15 +75,9 @@ enum class CalendarSpan(val label: String) {
 private val Ink get() = EInkTheme.Colors.primary
 private val Paper get() = EInkTheme.Colors.background
 
-/** Day | Week | Month, in the day header where the Week button was. The chosen one is filled black. */
+/** Week | Month, in the day header where the Week button was. The chosen one is filled black. */
 @Composable
-fun CalendarSpanSwitch(
-    selected: CalendarSpan,
-    onSelect: (CalendarSpan) -> Unit,
-    modifier: Modifier = Modifier,
-    /** Upright, Day is the right panel's Events tab, so only Week | Month are here. */
-    spans: List<CalendarSpan> = CalendarSpan.entries
-) {
+fun CalendarSpanSwitch(selected: CalendarSpan, onSelect: (CalendarSpan) -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .padding(start = 6.dp)
@@ -91,13 +85,13 @@ fun CalendarSpanSwitch(
             .border(1.dp, Ink, RoundedCornerShape(4.dp)),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        spans.forEachIndexed { index, span ->
+        CalendarSpan.entries.forEachIndexed { index, span ->
             if (index > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(Ink))
             val chosen = span == selected
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .background(if (chosen) Ink else Paper, segmentShape(index, spans.lastIndex))
+                    .background(if (chosen) Ink else Paper, segmentShape(index))
                     .noRippleClickable { if (!chosen) onSelect(span) }
                     .semantics { contentDescription = "${span.label} view" }
                     .padding(horizontal = 10.dp),
@@ -115,13 +109,13 @@ fun CalendarSpanSwitch(
     }
 }
 
-private fun segmentShape(index: Int, last: Int) = when (index) {
+private fun segmentShape(index: Int) = when (index) {
     0 -> RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)
-    last -> RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)
+    CalendarSpan.entries.lastIndex -> RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)
     else -> RoundedCornerShape(0.dp)
 }
 
-/** ‹ title › above the Day and Week views; the arrows move one day or one week. */
+/** ‹ title › above the Week view and the right panel's day; the arrows move one week or one day. */
 @Composable
 internal fun StepBar(title: String, onStep: (Int) -> Unit, trailing: @Composable (() -> Unit)? = null) {
     Row(
@@ -145,10 +139,28 @@ internal fun StepBar(title: String, onStep: (Int) -> Unit, trailing: @Composable
     Box(Modifier.fillMaxWidth().height(1.dp).background(Ink))
 }
 
+/** ‹ day › on the same line as the right panel's tabs, when the tablet is on its side and height is short. */
 @Composable
-private fun StepArrow(icon: ImageVector, description: String, onClick: () -> Unit) {
+internal fun DayStepper(title: String, onStep: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        StepArrow(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous", 36.dp) { onStep(-1) }
+        Text(
+            text = title,
+            modifier = Modifier.weight(1f, fill = false),
+            fontSize = EInkTheme.Typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = Ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        StepArrow(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next", 36.dp) { onStep(1) }
+    }
+}
+
+@Composable
+private fun StepArrow(icon: ImageVector, description: String, size: Dp = 44.dp, onClick: () -> Unit) {
     Box(
-        modifier = Modifier.size(44.dp).noRippleClickable { onClick() },
+        modifier = Modifier.size(size).noRippleClickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = description, tint = Ink, modifier = Modifier.size(30.dp))
@@ -296,34 +308,9 @@ private fun WeekDayColumn(
 }
 
 /**
- * The selected day's events in the calendar area (Dec 2026), like the Events tab: the start and end
- * time on the first line, the event's name below it, and a line under each event. Only the events,
- * not the hours of the day.
+ * One day's events in the right panel's Events tab (Dec 2026): the start and end time on the first
+ * line, the event's name below it, and a line under each event.
  */
-@Composable
-fun DaySpanView(
-    selectedDate: String,
-    use24Hour: Boolean,
-    refreshKey: Any?,
-    eventsFor: suspend (String) -> List<CalendarEvent>,
-    onStep: (Int) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val date = remember(selectedDate) { runCatching { LocalDate.parse(selectedDate) }.getOrElse { LocalDate.now() } }
-    val events by produceState(initialValue = emptyList<CalendarEvent>(), selectedDate, refreshKey) {
-        value = runCatching { eventsFor(selectedDate) }.getOrDefault(emptyList()).inDayOrder()
-    }
-    val title = remember(date) {
-        date.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.getDefault()))
-    }
-
-    Column(modifier.background(Paper)) {
-        StepBar(title, onStep)
-        DayEventsList(events, use24Hour, Modifier.fillMaxWidth().weight(1f))
-    }
-}
-
-/** One day's events, in the Day view and in the right panel's Events tab. */
 @Composable
 internal fun DayEventsList(
     events: List<CalendarEvent>,

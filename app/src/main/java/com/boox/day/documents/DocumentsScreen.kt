@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Icon
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
@@ -51,6 +53,8 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.boox.day.R
 import com.boox.day.diagnostics.Log
+import com.boox.day.editor.ui.TypingPopup
+import com.boox.day.editor.ui.rememberCardTyping
 import com.boox.day.ui.ScreenTopLeft
 import com.boox.day.ui.components.EinkPrimaryButton
 import com.boox.day.ui.components.EinkSecondaryButton
@@ -428,26 +432,16 @@ private fun Heading(text: String) = Text(
     modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
 )
 
-/** The middle of the top [room] pixels: the screen without the keyboard. (The window size given may or may not leave the keyboard out.) */
-private data class AboveKeyboard(val room: Int) : androidx.compose.ui.window.PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: androidx.compose.ui.unit.IntRect, windowSize: androidx.compose.ui.unit.IntSize,
-        layoutDirection: androidx.compose.ui.unit.LayoutDirection, popupContentSize: androidx.compose.ui.unit.IntSize
-    ) = androidx.compose.ui.unit.IntOffset(
-        (windowSize.width - popupContentSize.width) / 2, ((minOf(windowSize.height, room) - popupContentSize.height) / 2).coerceAtLeast(0)
-    )
-}
-
 /** A card in the middle of the screen, clear of the keyboard; Back or a tap outside closes it. */
 @Composable
 internal fun Card(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val keyboard = with(androidx.compose.ui.platform.LocalDensity.current) { com.boox.day.ui.components.keyboardHeight().roundToPx() }
-    val room = androidx.compose.ui.platform.LocalView.current.rootView.height - keyboard
-    Popup(popupPositionProvider = AboveKeyboard(room), onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
+    TypingPopup(rememberCardTyping(), onClose) {
         Column(
             Modifier.width(440.dp)
                 .background(EInkTheme.PopupOverlay.background, RoundedCornerShape(EInkTheme.ModernDialog.cornerRadius))
                 .border(EInkTheme.PopupOverlay.borderWidth, EInkTheme.PopupOverlay.borderColor, RoundedCornerShape(EInkTheme.ModernDialog.cornerRadius))
+                .noRippleClickable { }  // taps inside don't close
+                .verticalScroll(rememberScrollState())
                 .padding(EInkTheme.PopupOverlay.padding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content

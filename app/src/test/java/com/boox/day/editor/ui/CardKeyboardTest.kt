@@ -42,4 +42,21 @@ class CardKeyboardTest {
         assertEquals(TextRange(5), v.selection)
         assertEquals("a\nb", fitTyped(TextFieldValue("a\nb"), max = 10, singleLine = false).text)
     }
+
+    @Test
+    fun rowsFitTenKeyWidthsAndNoKeyIsRepeated() {
+        assertEquals(listOf(10, 9, 7), LETTER_ROWS.map { it.length })
+        assertEquals(listOf(10, 9), SYMBOL_ROWS.take(2).map { it.length })
+        assertEquals(('a'..'z').toList(), LETTER_ROWS.joinToString("").toList().sorted())
+        val symbols = SYMBOL_ROWS.joinToString("")
+        assertEquals(symbols.length, symbols.toSet().size)
+    }
+
+    @Test
+    fun aSentenceStartsWithACapital() {
+        fun at(text: String) = startsSentence(TextFieldValue(text, TextRange(text.length)))
+        assertEquals(listOf(true, true, true, true, true), listOf("", "  ", "Done. ", "Why?  ", "One\n").map(::at))
+        assertEquals(listOf(false, false, false, false), listOf("Call", "Call ", "v1.", "a, ").map(::at))
+        assertEquals(true, startsSentence(TextFieldValue("Call", TextRange(0))))
+    }
 }

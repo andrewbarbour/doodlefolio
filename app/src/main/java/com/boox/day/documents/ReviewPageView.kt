@@ -33,7 +33,7 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 enum class ReviewTool(val label: String) {
-    PEN("Pen"), HIGHLIGHTER("Highlighter"), TEXT("Highlight text"), COMMENT("Comment"), ERASER("Eraser"), LASSO("Lasso")
+    PEN("Pen"), TEXT("Highlight text"), COMMENT("Comment"), ERASER("Eraser"), LASSO("Lasso")
 }
 
 /** A tool's colour and its width in page units. */
@@ -68,6 +68,8 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
         set(value) {
             if (field != value) { field = value; select(Marks()) }
         }
+    /** The drawing tool [ReviewTool.PEN] draws with, and its look. */
+    var inkPen = Pen.BALLPEN
     var style = MarkStyle(Color.BLACK, 5f)
 
     /** Lines of text under the pen, not saved yet. */
@@ -284,7 +286,7 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
 
     private fun drawPen(canvas: Canvas, pen: PenDown) {
         when (pen.tool) {
-            ReviewTool.PEN, ReviewTool.HIGHLIGHTER -> pen.stroke()?.let { drawStroke(canvas, it, Offset.Zero, live = true) }
+            ReviewTool.PEN -> pen.stroke()?.let { drawStroke(canvas, it, Offset.Zero, live = true) }
             ReviewTool.ERASER, ReviewTool.LASSO -> {
                 if (pen.grab != Grab.NONE) return
                 path.rewind()
@@ -319,7 +321,7 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
         }
 
         fun stroke(): Stroke? = built ?: if (points.isEmpty()) null else strokeOf(
-            points.toList(), if (tool == ReviewTool.HIGHLIGHTER) Pen.HIGHLIGHTER else Pen.BALLPEN, style
+            points.toList(), inkPen, style
         ).also { built = it }
     }
 
@@ -413,7 +415,7 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
         val tapped = isTap(pen.points, dp(8f) / scale)
         when {
             pen.grab != Grab.NONE -> dropSelection()
-            pen.tool == ReviewTool.PEN || pen.tool == ReviewTool.HIGHLIGHTER -> pen.stroke()?.let { stroke ->
+            pen.tool == ReviewTool.PEN -> pen.stroke()?.let { stroke ->
                 marks = marks.changed(Marks(), Marks(listOf(stroke)))
                 addToContent(stroke)
                 events.onEdit(Marks(), Marks(listOf(stroke)))

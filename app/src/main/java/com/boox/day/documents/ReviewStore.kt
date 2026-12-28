@@ -9,6 +9,11 @@ import com.boox.day.data.db.Page
 import com.boox.day.data.db.Stroke
 import com.boox.day.data.db.TextAnnotation
 import com.boox.day.data.ensureBackgroundsFolder
+import com.boox.day.editor.tools.BuiltInPalettes
+import com.boox.day.editor.tools.InkColors
+import com.boox.day.editor.tools.ToolDefaults
+import com.boox.day.editor.utils.Pen
+import com.boox.day.editor.utils.PenSetting
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -213,11 +218,17 @@ class ReviewStore(context: Context) {
             ?.let { runCatching { json.decodeFromString<List<DriveItem>>(it) }.getOrNull() }.orEmpty()
         set(value) = prefs.edit().putString("folder_list", json.encodeToString(value)).apply()
 
-    fun style(tool: ReviewTool, default: MarkStyle): MarkStyle =
-        MarkStyle(prefs.getInt("color_${tool.name}", default.color), prefs.getFloat("width_${tool.name}", default.width))
+    /** The pen last drawn with in a document, and each pen's colour and width here: apart from the planner's. */
+    var pen: Pen
+        get() = Pen.fromString(prefs.getString("pen", null))
+        set(value) = prefs.edit().putString("pen", value.penName).apply()
 
-    fun saveStyle(tool: ReviewTool, style: MarkStyle) =
-        prefs.edit().putInt("color_${tool.name}", style.color).putFloat("width_${tool.name}", style.width).apply()
+    var penSettings: Map<String, PenSetting>
+        get() = ToolDefaults.withDefaults(
+            STARTING_PENS + prefs.getString("pen_settings", null)
+                ?.let { runCatching { json.decodeFromString<Map<String, PenSetting>>(it) }.getOrNull() }.orEmpty()
+        )
+        set(value) = prefs.edit().putString("pen_settings", json.encodeToString(value)).apply()
 
     companion object {
         const val PAGE_WIDTH = 1600f
@@ -225,6 +236,11 @@ class ReviewStore(context: Context) {
         const val COMMENT = "pdf_comment"
         const val TEXT_HIGHLIGHT = "pdf_highlight"
         private val json = Json { ignoreUnknownKeys = true }
+
+        /** Reviewing starts with a red pen and a highlighter as high as a line of print. */
+        private val STARTING_PENS: Map<String, PenSetting> = mapOf(
+            Pen.BALLPEN.penName to PenSetting(5f, InkColors.RED.argb), Pen.HIGHLIGHTER.penName to PenSetting(30f, BuiltInPalettes.HIGHLIGHTER.colors.first().argb)
+        )
 
         /** One at a time and in order, and it goes on after the page closes: the last mark is always saved. */
         @OptIn(ExperimentalCoroutinesApi::class)

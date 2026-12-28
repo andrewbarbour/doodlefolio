@@ -77,6 +77,27 @@ class DocumentsTest {
     }
 
     @Test
+    fun `each pen keeps its own colour and width in documents`() {
+        assertEquals(Pen.BALLPEN, store.pen)
+        val brush = store.penSettings.getValue(Pen.BRUSH.penName).copy(color = 0xFF2459C4.toInt(), strokeSize = 12f)
+        val red = store.penSettings.getValue(Pen.BALLPEN.penName)
+        store.penSettings = store.penSettings + (Pen.BRUSH.penName to brush)
+        store.pen = Pen.BRUSH
+
+        val later = ReviewStore(context)
+        assertEquals(Pen.BRUSH, later.pen)
+        assertEquals(brush, later.penSettings.getValue(Pen.BRUSH.penName))
+        assertEquals(red, later.penSettings.getValue(Pen.BALLPEN.penName))
+    }
+
+    @Test
+    fun `an exported line is as wide as its pen drew it`() {
+        assertEquals(5f, ReviewPdf.inkWidth(line(0f, 90f, 50f)), 0.01f)
+        val brush = ReviewPdf.inkWidth(line(0f, 90f, 50f, Pen.BRUSH))
+        assertTrue("$brush", brush > 3f && brush < 5f)
+    }
+
+    @Test
     fun `removing a document removes its marks`() = runBlocking {
         notebook()
         store.apply("doc-a", Edit(0, Marks(), Marks(listOf(line(0f, 90f, 50f)), listOf(ReviewStore.comment("x", 1f, 1f)))), 2000f)

@@ -15,6 +15,7 @@ import com.artifex.mupdf.fitz.StructuredText
 import com.artifex.mupdf.fitz.android.AndroidDrawDevice
 import com.boox.day.data.db.Stroke
 import com.boox.day.editor.utils.Pen
+import com.boox.day.editor.utils.isWideMarker
 import com.boox.day.editor.drawing.markerAlpha
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -163,13 +164,13 @@ class ReviewPdf private constructor(private val document: Document, val pageCoun
                     setOpacity(markerAlpha(note.backgroundColor) / 255f)
                 }
             }
-            // Highlighter bands go under the pen
-            for (stroke in marks.strokes.sortedBy { it.pen != Pen.HIGHLIGHTER }) {
+            // Marker and highlighter bands go under the pen
+            for (stroke in marks.strokes.sortedBy { !it.pen.isWideMarker }) {
                 finish(page.createAnnotation(PDFAnnotation.TYPE_INK)) {
                     setInkList(arrayOf(inkPoints(stroke).map { at(it.first, it.second) }.toTypedArray()))
-                    setBorderWidth(stroke.size * k)
+                    setBorderWidth(inkWidth(stroke) * k)
                     setColor(rgb(stroke.color))
-                    val opacity = if (stroke.pen == Pen.HIGHLIGHTER) markerAlpha(stroke.color) / 255f else Color.alpha(stroke.color) / 255f
+                    val opacity = if (stroke.pen.isWideMarker) markerAlpha(stroke.color) / 255f else Color.alpha(stroke.color) / 255f
                     if (opacity < 1f) setOpacity(opacity)
                 }
             }
@@ -194,6 +195,15 @@ class ReviewPdf private constructor(private val document: Document, val pageCoun
         internal fun inkPoints(stroke: Stroke): List<Pair<Float, Float>> {
             val points = stroke.points.map { it.x to it.y }
             return if (points.size == 1) listOf(points[0], points[0].first + 0.5f to points[0].second) else points
+        }
+
+        /** A PDF ink line has one width: for the pens that follow pressure, their width at the line's average pressure. */
+        internal fun inkWidth(stroke: Stroke): Float = when (stroke.pen) {
+            Pen.FOUNTAIN, Pen.BRUSH, Pen.PENCIL -> {
+                val pressed = stroke.points.map { it.pressure ?: 0f }.average().toFloat() / stroke.maxPressure.coerceAtLeast(1)
+                stroke.size * (0.6f + 0.4f * pressed.coerceIn(0f, 1f))
+            }
+            else -> stroke.size
         }
 
         internal fun rgb(color: Int) = floatArrayOf(Color.red(color) / 255f, Color.green(color) / 255f, Color.blue(color) / 255f)

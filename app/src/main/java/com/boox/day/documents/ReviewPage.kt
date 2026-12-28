@@ -2,6 +2,7 @@ package com.boox.day.documents
 
 import android.graphics.Rect
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -21,9 +21,9 @@ import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
 import androidx.compose.material.TextFieldDefaults
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,16 +32,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,11 +65,11 @@ import com.boox.day.data.datastore.GlobalAppSettings
 import com.boox.day.data.db.TaskRepository
 import com.boox.day.data.db.TextAnnotation
 import com.boox.day.diagnostics.Log
-import com.boox.day.editor.tools.BuiltInPalettes
-import com.boox.day.editor.tools.InkColors
+import com.boox.day.editor.tools.strokeColor
 import com.boox.day.editor.ui.TaskDatePickerDialog
 import com.boox.day.editor.ui.dictateInto
-import com.boox.day.editor.ui.toolbar.Swatch
+import com.boox.day.editor.utils.Pen
+import com.boox.day.editor.utils.PenSetting
 import com.boox.day.io.FileShare
 import com.boox.day.ui.FullScreenState
 import com.boox.day.ui.MainScreenRequest
@@ -74,6 +77,7 @@ import com.boox.day.ui.MainScreenRequests
 import com.boox.day.ui.ScreenTopLeft
 import com.boox.day.ui.components.EinkPrimaryButton
 import com.boox.day.ui.components.EinkSecondaryButton
+import com.boox.day.ui.components.keyboardHeight
 import com.boox.day.ui.dialogs.VoiceInputDialog
 import com.boox.day.ui.noRippleClickable
 import com.boox.day.ui.theme.EInkTheme
@@ -82,19 +86,22 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 
 /** One open document: its page, its marks and its undo, between [ReviewPageView] and the store. */
-private class ReviewSession(
+internal class ReviewSession(
     val store: ReviewStore, val document: ReviewDocument, val pdf: ReviewPdf, startPage: Int, private val scope: CoroutineScope
 ) : ReviewPageView.Events {
     var page by mutableStateOf(startPage.coerceIn(0, pdf.pageCount - 1))
         private set
     var tool by mutableStateOf(ReviewTool.PEN)
-    var penStyle by mutableStateOf(store.style(ReviewTool.PEN, MarkStyle(InkColors.RED.argb, 5f)))
-    var highlighterStyle by mutableStateOf(store.style(ReviewTool.HIGHLIGHTER, MarkStyle(BuiltInPalettes.HIGHLIGHTER.colors.first().argb, 30f)))
+    var pen by mutableStateOf(store.pen)
+        private set
+    private var penSettings by mutableStateOf(store.penSettings)
     var selection by mutableStateOf(Marks())
         private set
     var canUndo by mutableStateOf(false)
@@ -110,7 +117,6 @@ private class ReviewSession(
         data class NewTask(val text: String) : Card
         data object Export : Card
         data object GoTo : Card
-        data object Style : Card
     }
 
     private val history = EditHistory()
@@ -121,17 +127,20 @@ private class ReviewSession(
     private var drawing: Job? = null
     private var finding: Job? = null
 
-    /** The highlighter's colour also marks printed text. */
-    val style: MarkStyle get() = if (tool == ReviewTool.HIGHLIGHTER || tool == ReviewTool.TEXT) highlighterStyle else penStyle
+    /** The pen whose colour the toolbar shows: the Highlighter's also marks printed text. */
+    val inkPen: Pen get() = if (tool == ReviewTool.TEXT) Pen.HIGHLIGHTER else pen
+    val style: MarkStyle get() = settingOf(pen).let { MarkStyle(it.strokeColor(), it.strokeSize) }
 
-    fun choose(style: MarkStyle) {
-        if (tool == ReviewTool.HIGHLIGHTER || tool == ReviewTool.TEXT) {
-            highlighterStyle = style
-            store.saveStyle(ReviewTool.HIGHLIGHTER, style)
-        } else {
-            penStyle = style
-            store.saveStyle(ReviewTool.PEN, style)
-        }
+    fun settingOf(pen: Pen): PenSetting = penSettings.getValue(pen.penName)
+
+    fun usePen(pen: Pen) {
+        this.pen = pen
+        store.pen = pen
+    }
+
+    fun choose(pen: Pen, setting: PenSetting) {
+        penSettings = penSettings + (pen.penName to setting)
+        store.penSettings = penSettings
     }
 
     fun attach(view: ReviewPageView) {
@@ -205,7 +214,7 @@ private class ReviewSession(
         // While dragging, one look at a time; the last one, on lifting, always counts
         if (!done && finding?.isActive == true) return
         val onPage = page
-        val color = highlighterStyle.color
+        val color = settingOf(Pen.HIGHLIGHTER).color
         val before = finding
         finding = scope.launch {
             before?.join()
@@ -268,7 +277,7 @@ internal fun ReviewPage(open: DocumentsUi.Open) {
     val window = rememberWindowSize()
     Popup(
         popupPositionProvider = ScreenTopLeft, onDismissRequest = DocumentsUi::closeDocument,
-        properties = PopupProperties(focusable = true, clippingEnabled = false)
+        properties = PopupProperties(focusable = true, dismissOnClickOutside = false, clippingEnabled = false)
     ) {
         BoxWithConstraints(window.background(Color.White)) {
             val now = session
@@ -298,12 +307,13 @@ internal fun ReviewPage(open: DocumentsUi.Open) {
                 }
             } else {
                 val wide = maxWidth > maxHeight
+                val width = maxWidth
                 Column(Modifier.fillMaxSize()) {
                     if (wide) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        TitlePart(now, Modifier.weight(1f)) { Tools(now) }
+                        TitlePart(now, Modifier.weight(1f)) { Tools(now, room = width - 330.dp) }
                     } else {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { TitlePart(now, Modifier.weight(1f)) {} }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) { Tools(now) }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) { Tools(now, room = width) }
                     }
                     Line()
                     Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
@@ -311,6 +321,7 @@ internal fun ReviewPage(open: DocumentsUi.Open) {
                             factory = { ReviewPageView(it, now).also(now::attach) },
                             update = {
                                 it.tool = now.tool
+                                it.inkPen = now.pen
                                 it.style = now.style
                             },
                             modifier = Modifier.fillMaxSize()
@@ -328,11 +339,7 @@ internal fun ReviewPage(open: DocumentsUi.Open) {
 /** Back, the title, [middle], the page arrows and Share. */
 @Composable
 private fun TitlePart(session: ReviewSession, title: Modifier, middle: @Composable () -> Unit) {
-    IconTap(rememberVectorPainter(Icons.AutoMirrored.Filled.ArrowBack), "Back", onClick = DocumentsUi::closeDocument)
-    Text(
-        session.document.title, fontSize = EInkTheme.Typography.bodyLarge, fontWeight = FontWeight.Bold, color = EInkTheme.Colors.primary,
-        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = title.padding(horizontal = 8.dp)
-    )
+    Row(title) { ExitButton(session.document.title, DocumentsUi::closeDocument) }
     middle()
     IconTap(rememberVectorPainter(Icons.AutoMirrored.Filled.KeyboardArrowLeft), "Previous page", enabled = session.page > 0) { session.onTurn(-1) }
     Text(
@@ -342,36 +349,6 @@ private fun TitlePart(session: ReviewSession, title: Modifier, middle: @Composab
     )
     IconTap(rememberVectorPainter(Icons.AutoMirrored.Filled.KeyboardArrowRight), "Next page", enabled = session.page < session.pdf.pageCount - 1) { session.onTurn(1) }
     IconTap(painterResource(R.drawable.share_40px), "Export marked-up copy") { session.card = ReviewSession.Card.Export }
-}
-
-@Composable
-private fun toolIcon(tool: ReviewTool): Painter = painterResource(
-    when (tool) {
-        ReviewTool.PEN -> R.drawable.stylus_pen_40px
-        ReviewTool.HIGHLIGHTER -> R.drawable.stylus_highlighter_40px
-        ReviewTool.TEXT -> R.drawable.format_color_text_40px
-        ReviewTool.COMMENT -> R.drawable.ic_comment_add
-        ReviewTool.ERASER -> R.drawable.ink_eraser_40px
-        ReviewTool.LASSO -> R.drawable.lasso_select_40px
-    }
-)
-
-@Composable
-private fun Tools(session: ReviewSession) {
-    for (tool in ReviewTool.entries) IconTap(toolIcon(tool), tool.label, selected = session.tool == tool) {
-        session.message = null
-        session.tool = tool
-    }
-    // The colour and width in hand
-    Box(
-        Modifier.size(EInkTheme.Global.touchTarget).semantics { contentDescription = "Colour and width" }
-            .noRippleClickable { session.card = ReviewSession.Card.Style },
-        contentAlignment = Alignment.Center
-    ) {
-        Box(Modifier.size(28.dp).background(EInkTheme.Colors.primary, CircleShape).padding(2.dp).background(Color.White, CircleShape).padding(2.dp).background(Color(session.style.color), CircleShape))
-    }
-    IconTap(painterResource(R.drawable.undo_40px), "Undo", enabled = session.canUndo) { session.undo() }
-    IconTap(painterResource(R.drawable.redo_40px), "Redo", enabled = session.canRedo) { session.redo() }
 }
 
 /** What can be done with the lasso's selection, or a message that goes by itself. */
@@ -389,10 +366,10 @@ private fun BottomBar(session: ReviewSession, modifier: Modifier) {
         if (chosen.isEmpty) Text(message.orEmpty(), fontSize = EInkTheme.Typography.bodyMedium, color = EInkTheme.Colors.primary)
         else {
             EinkSecondaryButton(text = "Done", onClick = { session.clearSelection() })
-            EinkSecondaryButton(text = "Delete", onClick = { session.change(removed = chosen) })
-            EinkSecondaryButton(text = "Make Task", onClick = {
+            DeleteButton { session.change(removed = chosen) }
+            EinkSecondaryButton(text = "+ Task", onClick = {
                 session.card = ReviewSession.Card.NewTask(chosen.notes.joinToString(" ") { it.content })
-            }, width = 120.dp)
+            })
         }
     }
 }
@@ -423,15 +400,14 @@ private fun Cards(session: ReviewSession) {
                 Text(note.content, fontSize = EInkTheme.Typography.bodyLarge, color = EInkTheme.Colors.primary, maxLines = 10, overflow = TextOverflow.Ellipsis)
                 Buttons {
                     EinkSecondaryButton(text = "Close", onClick = close)
-                    EinkSecondaryButton(text = "Delete", onClick = delete)
-                    EinkPrimaryButton(text = "Make Task", onClick = { session.card = ReviewSession.Card.NewTask(note.content) }, width = 120.dp)
+                    DeleteButton(delete)
+                    EinkPrimaryButton(text = "+ Task", onClick = { session.card = ReviewSession.Card.NewTask(note.content) })
                 }
             }
         }
         is ReviewSession.Card.NewTask -> TaskCard(session, card.text, close)
         ReviewSession.Card.Export -> ExportCard(session, close)
         ReviewSession.Card.GoTo -> GoToCard(session, close)
-        ReviewSession.Card.Style -> StyleCard(session, close)
     }
 }
 
@@ -439,12 +415,36 @@ private fun Cards(session: ReviewSession) {
 private fun CardTitle(text: String) =
     Text(text, fontSize = EInkTheme.Typography.titleMedium, fontWeight = FontWeight.Bold, color = EInkTheme.Colors.primary)
 
-/** A text field with a microphone; spoken words go where the cursor is. */
+/** Delete as a bin, in the shape of the buttons beside it. */
 @Composable
-private fun SpeakableField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, hint: String, minHeight: Int) {
+private fun DeleteButton(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(EInkTheme.ModernDialog.PrimaryButton.cornerRadius)
+    Box(
+        Modifier.size(56.dp, EInkTheme.Button.height).background(EInkTheme.ModernDialog.background, shape)
+            .border(EInkTheme.ModernDialog.borderWidth, EInkTheme.ModernDialog.borderColor, shape).noRippleClickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { Icon(Icons.Default.Delete, contentDescription = "Delete", tint = EInkTheme.Colors.primary, modifier = Modifier.size(24.dp)) }
+}
+
+/** A text field with a microphone, ready to type in; spoken words go where the cursor is. */
+@Composable
+private fun SpeakableField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, hint: String, minHeight: Int, maxHeight: Int = 220) {
     var listening by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // The system opens the keyboard only for the window in front, and a card that has just appeared
+    // isn't that yet: wait for it, then ask until the keyboard is up
+    val window = LocalWindowInfo.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val keyboardUp by rememberUpdatedState(keyboardHeight() > 0.dp)
+    LaunchedEffect(Unit) {
+        withTimeoutOrNull(1500) { snapshotFlow { window.isWindowFocused }.first { it } }
+        runCatching { focus.requestFocus() }
+        repeat(4) {
+            if (keyboardUp || listening) return@LaunchedEffect
+            keyboard?.show()
+            delay(200)
+        }
+    }
     if (listening) VoiceInputDialog(
         onTextReceived = { words -> onChange(dictateInto(value, words, atCursor = true)); listening = false },
         onDismiss = { listening = false }
@@ -452,7 +452,7 @@ private fun SpeakableField(value: TextFieldValue, onChange: (TextFieldValue) -> 
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = value, onValueChange = onChange,
-            modifier = Modifier.weight(1f).heightIn(min = minHeight.dp, max = 220.dp).focusRequester(focus),
+            modifier = Modifier.weight(1f).heightIn(min = minHeight.dp, max = maxHeight.dp).focusRequester(focus),
             placeholder = { Text(hint, color = EInkTheme.TextField.hintColor) },
             textStyle = TextStyle(fontSize = EInkTheme.Typography.bodyLarge),
             colors = fieldColors()
@@ -478,14 +478,16 @@ private fun CommentCard(
     Card(onClose) {
         CardTitle(title)
         SpeakableField(field, { field = it }, "Type or speak your comment", 120)
-        if (onDelete != null || onTask != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (onDelete != null) EinkSecondaryButton(text = "Delete", onClick = onDelete)
-            // Saved first, so words just typed aren't lost to the task
-            if (onTask != null) EinkSecondaryButton(text = "Make Task", enabled = words.isNotEmpty(), onClick = { onSave(words); onTask(words) }, width = 120.dp)
-        }
         Buttons {
-            EinkSecondaryButton(text = "Cancel", onClick = onClose)
-            EinkPrimaryButton(text = "Save", enabled = words.isNotEmpty(), onClick = { onSave(words) })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onDelete != null) DeleteButton(onDelete)
+                // Saved first, so words just typed aren't lost to the task
+                if (onTask != null) EinkSecondaryButton(text = "+ Task", enabled = words.isNotEmpty(), onClick = { onSave(words); onTask(words) })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EinkSecondaryButton(text = "Cancel", onClick = onClose)
+                EinkPrimaryButton(text = "Save", enabled = words.isNotEmpty(), onClick = { onSave(words) })
+            }
         }
     }
 }
@@ -537,7 +539,7 @@ private fun TaskCard(session: ReviewSession, text: String, onClose: () -> Unit) 
 
     Card(onClose) {
         CardTitle("Make a task")
-        SpeakableField(field, { field = it }, "What needs doing?", 72)
+        SpeakableField(field, { field = it }, "What needs doing?", 72, maxHeight = 160)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((label, date) in listOf("Today" to today, "Tomorrow" to today.plusDays(1))) {
                 if (day == date) EinkPrimaryButton(text = label, onClick = { day = date }) else EinkSecondaryButton(text = label, onClick = { day = date })
@@ -641,31 +643,6 @@ private fun GoToCard(session: ReviewSession, onClose: () -> Unit) {
             EinkSecondaryButton(text = "Cancel", onClick = onClose)
             EinkPrimaryButton(text = "Go", enabled = page != null, onClick = { page?.let { go(it - 1) } })
         }
-    }
-}
-
-@Composable
-private fun StyleCard(session: ReviewSession, onClose: () -> Unit) {
-    val highlighting = session.tool == ReviewTool.HIGHLIGHTER || session.tool == ReviewTool.TEXT
-    val colors = (if (highlighting) BuiltInPalettes.HIGHLIGHTER else BuiltInPalettes.EVERYDAY).colors
-    val widths = if (highlighting) listOf(20f, 30f, 44f, 60f) else listOf(3f, 5f, 8f, 12f)
-    Card(onClose) {
-        CardTitle(if (highlighting) "Highlighter" else "Pen")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            for (color in colors) Swatch(color, InkColors.sameColor(color.argb, session.style.color), 48.dp, diameter = 30.dp) {
-                session.choose(session.style.copy(color = color.argb))
-            }
-        }
-        // Printed text is highlighted as high as its line
-        if (session.tool != ReviewTool.TEXT) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            for ((i, width) in widths.withIndex()) {
-                val label = listOf("Fine", "Medium", "Thick", "Extra")[i]
-                val pick = { session.choose(session.style.copy(width = width)) }
-                if (session.style.width == width) EinkPrimaryButton(text = label, onClick = pick, width = 92.dp)
-                else EinkSecondaryButton(text = label, onClick = pick, width = 92.dp)
-            }
-        }
-        Buttons { EinkSecondaryButton(text = "Done", onClick = onClose) }
     }
 }
 

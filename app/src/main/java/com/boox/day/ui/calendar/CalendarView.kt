@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.Composable
@@ -459,7 +460,10 @@ fun MonthHeaderWithToolbar(
 
     // A tablet held upright: with Documents in the header (Dec 2026) the gear only fits with "Dec" for
     // December, and without the words beside the sync icon, which shows its state itself
-    val tightHeader = !LayoutProfiles.isNarrowScreen && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 760
+    // (the header's measured width: the configuration's can still be the other orientation's after a turn)
+    var headerWidthPx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val tightHeader = !LayoutProfiles.isNarrowScreen && headerWidthPx > 0 &&
+        headerWidthPx / (com.boox.day.AppDensity.dpi / 160f) < 760f
 
     // Sync button with spinning animation, pending badge, and status text
     val syncButton: @Composable () -> Unit = {
@@ -637,6 +641,7 @@ fun MonthHeaderWithToolbar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .onSizeChanged { headerWidthPx = it.width }
             .padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

@@ -51,7 +51,6 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.boox.day.R
 import com.boox.day.diagnostics.Log
-import com.boox.day.ui.ScreenCentre
 import com.boox.day.ui.ScreenTopLeft
 import com.boox.day.ui.components.EinkPrimaryButton
 import com.boox.day.ui.components.EinkSecondaryButton
@@ -201,7 +200,7 @@ private fun DocumentsPage() {
     val window = rememberWindowSize()
     Popup(
         popupPositionProvider = ScreenTopLeft, onDismissRequest = DocumentsUi::close,
-        properties = PopupProperties(focusable = true, clippingEnabled = false)
+        properties = PopupProperties(focusable = true, dismissOnClickOutside = false, clippingEnabled = false)
     ) {
         Column(window.background(Color.White).padding(horizontal = 16.dp, vertical = 8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -429,10 +428,22 @@ private fun Heading(text: String) = Text(
     modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
 )
 
-/** A card in the middle of the screen; Back or a tap outside closes it. */
+/** The middle of the top [room] pixels: the screen without the keyboard. (The window size given may or may not leave the keyboard out.) */
+private data class AboveKeyboard(val room: Int) : androidx.compose.ui.window.PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: androidx.compose.ui.unit.IntRect, windowSize: androidx.compose.ui.unit.IntSize,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection, popupContentSize: androidx.compose.ui.unit.IntSize
+    ) = androidx.compose.ui.unit.IntOffset(
+        (windowSize.width - popupContentSize.width) / 2, ((minOf(windowSize.height, room) - popupContentSize.height) / 2).coerceAtLeast(0)
+    )
+}
+
+/** A card in the middle of the screen, clear of the keyboard; Back or a tap outside closes it. */
 @Composable
 internal fun Card(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Popup(popupPositionProvider = ScreenCentre, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
+    val keyboard = with(androidx.compose.ui.platform.LocalDensity.current) { com.boox.day.ui.components.keyboardHeight().roundToPx() }
+    val room = androidx.compose.ui.platform.LocalView.current.rootView.height - keyboard
+    Popup(popupPositionProvider = AboveKeyboard(room), onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
         Column(
             Modifier.width(440.dp)
                 .background(EInkTheme.PopupOverlay.background, RoundedCornerShape(EInkTheme.ModernDialog.cornerRadius))

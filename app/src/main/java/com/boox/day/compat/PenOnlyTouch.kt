@@ -59,6 +59,9 @@ object PenOnlyTouch {
     /** The open document's page, on the screen: fingers move and zoom it, and never draw (Dec 2026). */
     @Volatile var documentPage: android.graphics.RectF? = null
 
+    /** The open document's Back button, on the screen: a finger may press it too (Dec 2026). */
+    @Volatile var documentExit: android.graphics.RectF? = null
+
     private var settingsSession = false
     private val sessionWindows = ArrayList<java.lang.ref.WeakReference<View>>()
 
@@ -218,7 +221,7 @@ object PenOnlyTouch {
     /** A popup's window root: every touch goes to the popup (outside touches too) without fingers. */
     @SuppressLint("ViewConstructor")
     private class Frame(context: Context, private val content: View, val exempt: Boolean) : FrameLayout(context) {
-        private val filter = Filter { exempt || documentPage?.contains(it.rawX, it.rawY) == true }
+        private val filter = Filter { exempt || documentPage?.contains(it.rawX, it.rawY) == true || documentExit?.contains(it.rawX, it.rawY) == true }
 
         override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
             val e = filter.filter(ev) ?: return true

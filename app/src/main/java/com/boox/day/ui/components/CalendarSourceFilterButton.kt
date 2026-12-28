@@ -131,9 +131,10 @@ fun CalendarSourceFilterControl(
     hasCalDavAccount: Boolean = false,
     selectedDayOfMonth: Int,
     isCompact: Boolean = false,
-    large: Boolean = false
+    large: Boolean = false,
+    asButton: Boolean = LayoutProfiles.isNarrowScreen  // also beside three tabs (Dec 2026)
 ) {
-    if (!LayoutProfiles.isNarrowScreen || large) {
+    if (!asButton || large) {
         CalendarSourceFilterIcons(
             filter = filter, onToggleSource = onToggleSource, hasGoogleAccount = hasGoogleAccount,
             hasOutlookAccount = hasOutlookAccount, hasCalDavAccount = hasCalDavAccount,

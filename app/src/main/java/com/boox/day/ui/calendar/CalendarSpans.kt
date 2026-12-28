@@ -77,7 +77,13 @@ private val Paper get() = EInkTheme.Colors.background
 
 /** Day | Week | Month, in the day header where the Week button was. The chosen one is filled black. */
 @Composable
-fun CalendarSpanSwitch(selected: CalendarSpan, onSelect: (CalendarSpan) -> Unit, modifier: Modifier = Modifier) {
+fun CalendarSpanSwitch(
+    selected: CalendarSpan,
+    onSelect: (CalendarSpan) -> Unit,
+    modifier: Modifier = Modifier,
+    /** Upright, Day is the right panel's Events tab, so only Week | Month are here. */
+    spans: List<CalendarSpan> = CalendarSpan.entries
+) {
     Row(
         modifier = modifier
             .padding(start = 6.dp)
@@ -85,13 +91,13 @@ fun CalendarSpanSwitch(selected: CalendarSpan, onSelect: (CalendarSpan) -> Unit,
             .border(1.dp, Ink, RoundedCornerShape(4.dp)),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        CalendarSpan.entries.forEachIndexed { index, span ->
+        spans.forEachIndexed { index, span ->
             if (index > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(Ink))
             val chosen = span == selected
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .background(if (chosen) Ink else Paper, segmentShape(index))
+                    .background(if (chosen) Ink else Paper, segmentShape(index, spans.lastIndex))
                     .noRippleClickable { if (!chosen) onSelect(span) }
                     .semantics { contentDescription = "${span.label} view" }
                     .padding(horizontal = 10.dp),
@@ -109,15 +115,15 @@ fun CalendarSpanSwitch(selected: CalendarSpan, onSelect: (CalendarSpan) -> Unit,
     }
 }
 
-private fun segmentShape(index: Int) = when (index) {
+private fun segmentShape(index: Int, last: Int) = when (index) {
     0 -> RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)
-    CalendarSpan.entries.lastIndex -> RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)
+    last -> RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)
     else -> RoundedCornerShape(0.dp)
 }
 
 /** ‹ title › above the Day and Week views; the arrows move one day or one week. */
 @Composable
-private fun StepBar(title: String, onStep: (Int) -> Unit, trailing: @Composable (() -> Unit)? = null) {
+internal fun StepBar(title: String, onStep: (Int) -> Unit, trailing: @Composable (() -> Unit)? = null) {
     Row(
         modifier = Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -313,25 +319,41 @@ fun DaySpanView(
 
     Column(modifier.background(Paper)) {
         StepBar(title, onStep)
-        if (events.isEmpty()) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Text(
-                    text = "No events",
-                    fontSize = EInkTheme.Typography.bodyLarge,
-                    color = EInkTheme.Colors.darkGray
-                )
-            }
-        } else {
-            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-                events.forEach { event -> DayEventRow(event, use24Hour) }
-            }
+        DayEventsList(events, use24Hour, Modifier.fillMaxWidth().weight(1f))
+    }
+}
+
+/** One day's events, in the Day view and in the right panel's Events tab. */
+@Composable
+internal fun DayEventsList(
+    events: List<CalendarEvent>,
+    use24Hour: Boolean,
+    modifier: Modifier = Modifier,
+    emptyText: String = "No events",
+    sidePadding: Dp = 20.dp,
+    onEventClick: ((CalendarEvent) -> Unit)? = null
+) {
+    if (events.isEmpty()) {
+        Box(modifier, contentAlignment = Alignment.Center) {
+            Text(text = emptyText, fontSize = EInkTheme.Typography.bodyLarge, color = EInkTheme.Colors.darkGray)
+        }
+        return
+    }
+    Column(modifier.verticalScroll(rememberScrollState())) {
+        events.inDayOrder().forEach { event ->
+            DayEventRow(
+                event, use24Hour,
+                Modifier
+                    .then(if (onEventClick != null) Modifier.noRippleClickable { onEventClick(event) } else Modifier)
+                    .padding(horizontal = sidePadding)
+            )
         }
     }
 }
 
 @Composable
-private fun DayEventRow(event: CalendarEvent, use24Hour: Boolean) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+private fun DayEventRow(event: CalendarEvent, use24Hour: Boolean, modifier: Modifier) {
+    Column(Modifier.fillMaxWidth().then(modifier)) {
         Text(
             text = dayEventTime(event, use24Hour),
             modifier = Modifier.padding(top = 12.dp),

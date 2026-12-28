@@ -14,6 +14,20 @@ class DueRowSubtitleTest {
     }
 
     @Test
+    fun theDueChoiceAndThePanelNameThePickedDay() {
+        val saved = Locale.getDefault()
+        Locale.setDefault(Locale.UK)
+        try {
+            val today = java.time.LocalDate.of(2026, 12, 27)
+            assertEquals("Due Today", dueScopeLabel("2026-12-27", today))
+            assertEquals("Due Thu 24 Dec", dueScopeLabel("2026-12-24", today))
+            assertEquals("Thu 24 December 2026", panelDayTitle("2026-12-24"))
+        } finally {
+            Locale.setDefault(saved)
+        }
+    }
+
+    @Test
     fun allListShowsTheDueDate() {
         val saved = Locale.getDefault()
         Locale.setDefault(Locale.UK)

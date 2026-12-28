@@ -2848,6 +2848,11 @@ internal fun rotatedScreenWidthPx(): Float {
     }
 }
 
+/** The tablet is held upright; read again on each rotation. */
+@Composable
+internal fun isUprightScreen(): Boolean =
+    rotatedScreenWidthPx() <= com.boox.day.ui.theme.LayoutProfiles.screenWidthDp * (com.boox.day.AppDensity.dpi / 160f) * 1.05f
+
 private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
     is android.app.Activity -> this
     is android.content.ContextWrapper -> baseContext.findActivity()

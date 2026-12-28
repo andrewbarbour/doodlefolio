@@ -2,7 +2,6 @@ package com.boox.day.editor.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
 import androidx.compose.material.Text
@@ -152,46 +150,67 @@ internal fun KeyboardToggle(typing: CardTyping) {
 private val KEY_HEIGHT = 44.dp
 private val KEY_GAP = 4.dp
 
-/** Five rows of ten: digits, QWERTY with Backspace and Shift, then punctuation, Space and Enter. */
+/** The three rows between the digits and the space bar. Every keyboard row is ten key widths. */
+internal val LETTER_ROWS = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
+internal val SYMBOL_ROWS = listOf("@#$%&*()-_", "!?\"':;/+=", "<>[]{}~€")
+
+/**
+ * The layout of a tablet's own keyboard (28 Dec 2026): digits on top, the A row half a key in,
+ * Shift and Backspace at the ends of the Z row, and a symbols page behind ?123. The digits,
+ * Backspace and the bottom row stay in place on both pages.
+ */
 @Composable
 internal fun CompactKeyboard(typing: CardTyping) {
     var shift by remember { mutableStateOf(false) }
-    val letter: (Char) -> Unit = { c ->
-        val s = if (shift) c.uppercaseChar().toString() else c.toString()
-        typing.type { typeInto(it, s) }
+    var symbols by remember { mutableStateOf(false) }
+    val plain: (String) -> Unit = { s -> typing.type { typeInto(it, s) } }
+    val letter: (String) -> Unit = { s ->
+        plain(s)
         shift = false
     }
-    val plain: (String) -> Unit = { s -> typing.type { typeInto(it, s) } }
-    Column(
-        Modifier.fillMaxWidth().padding(top = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(KEY_GAP)
-    ) {
+    val rows = if (symbols) SYMBOL_ROWS else LETTER_ROWS
+    val keys: @Composable RowScope.(String, Float) -> Unit = { row, weight ->
+        row.forEach { c ->
+            val label = if (shift && !symbols) c.uppercase() else c.toString()
+            TextKey(label, weight) { if (symbols) plain(label) else letter(label) }
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         KeyRow { "1234567890".forEach { c -> TextKey(c.toString()) { plain(c.toString()) } } }
-        KeyRow { "qwertyuiop".forEach { c -> TextKey(if (shift) c.uppercase() else c.toString()) { letter(c) } } }
+        KeyRow { keys(rows[0], 1f) }
         KeyRow {
-            "asdfghjkl".forEach { c -> TextKey(if (shift) c.uppercase() else c.toString()) { letter(c) } }
-            Key(onClick = { typing.type(::deleteBack) }) {
+            Spacer(Modifier.weight(0.5f))
+            keys(rows[1], 1f)
+            Spacer(Modifier.weight(0.5f))
+        }
+        KeyRow {
+            if (!symbols) {
+                Key(weight = 1.5f, selected = shift, onClick = { shift = !shift }) {
+                    Icon(
+                        Icons.Default.KeyboardCapslock, "Shift",
+                        tint = if (shift) EInkTheme.Colors.white else EInkTheme.Colors.primary, modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+            // With no Shift on the symbols page, its keys share that room
+            keys(rows[2], if (symbols) 8.5f / rows[2].length else 1f)
+            Key(weight = 1.5f, onClick = { typing.type(::deleteBack) }) {
                 Icon(Icons.AutoMirrored.Filled.Backspace, "Backspace", tint = EInkTheme.Colors.primary, modifier = Modifier.size(24.dp))
             }
         }
         KeyRow {
-            Key(selected = shift, onClick = { shift = !shift }) {
-                Icon(
-                    Icons.Default.KeyboardCapslock, "Shift",
-                    tint = if (shift) EInkTheme.Colors.white else EInkTheme.Colors.primary, modifier = Modifier.size(24.dp)
-                )
+            TextKey(if (symbols) "ABC" else "?123", weight = 1.5f) {
+                symbols = !symbols
+                shift = false
             }
-            "zxcvbnm".forEach { c -> TextKey(if (shift) c.uppercase() else c.toString()) { letter(c) } }
             TextKey(",") { plain(",") }
-            TextKey(".") { plain(".") }
-        }
-        KeyRow {
-            TextKey("-") { plain("-") }
             TextKey("'") { plain("'") }
-            TextKey("space", weight = 4f) { plain(" ") }
-            TextKey("?") { plain("?") }
-            TextKey(":") { plain(":") }
-            Key(weight = 2f, onClick = { typing.enter() }) {
+            TextKey("space", weight = 4f) {
+                plain(" ")
+                symbols = false  // back to the letters for the next word
+            }
+            TextKey(".") { plain(".") }
+            Key(weight = 1.5f, onClick = { typing.enter() }) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardReturn, "Enter", tint = EInkTheme.Colors.primary, modifier = Modifier.size(24.dp))
             }
         }
@@ -200,7 +219,7 @@ internal fun CompactKeyboard(typing: CardTyping) {
 
 @Composable
 private fun KeyRow(content: @Composable RowScope.() -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KEY_GAP), content = content)
+    Row(Modifier.fillMaxWidth(), content = content)
 }
 
 @Composable
@@ -212,14 +231,17 @@ private fun RowScope.TextKey(label: String, weight: Float = 1f, onClick: () -> U
 
 @Composable
 private fun RowScope.Key(weight: Float = 1f, selected: Boolean = false, onClick: () -> Unit, content: @Composable () -> Unit) {
-    // No ripple and no focus: tapping a key leaves the cursor where it is
+    // No ripple and no focus: tapping a key leaves the cursor where it is.
+    // The gap is inside the key's touch area, so a tap between two keys still types, and wide keys
+    // line up with the rows above.
     Box(
         Modifier
             .weight(weight)
-            .height(KEY_HEIGHT)
+            .height(KEY_HEIGHT + KEY_GAP)
+            .noRippleClickable(onClick = onClick)
+            .padding(KEY_GAP / 2)
             .background(if (selected) EInkTheme.Colors.primary else EInkTheme.ModernDialog.background, RoundedCornerShape(6.dp))
-            .border(1.dp, EInkTheme.Colors.primary, RoundedCornerShape(6.dp))
-            .noRippleClickable(onClick = onClick),
+            .border(1.dp, EInkTheme.Colors.primary, RoundedCornerShape(6.dp)),
         contentAlignment = Alignment.Center
     ) { content() }
 }

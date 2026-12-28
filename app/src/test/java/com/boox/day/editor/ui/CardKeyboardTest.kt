@@ -42,4 +42,13 @@ class CardKeyboardTest {
         assertEquals(TextRange(5), v.selection)
         assertEquals("a\nb", fitTyped(TextFieldValue("a\nb"), max = 10, singleLine = false).text)
     }
+
+    @Test
+    fun rowsFitTenKeyWidthsAndNoKeyIsRepeated() {
+        assertEquals(listOf(10, 9, 7), LETTER_ROWS.map { it.length })
+        assertEquals(listOf(10, 9), SYMBOL_ROWS.take(2).map { it.length })
+        assertEquals(('a'..'z').toList(), LETTER_ROWS.joinToString("").toList().sorted())
+        val symbols = SYMBOL_ROWS.joinToString("")
+        assertEquals(symbols.length, symbols.toSet().size)
+    }
 }

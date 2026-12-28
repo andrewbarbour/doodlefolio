@@ -44,6 +44,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
@@ -1201,6 +1203,9 @@ fun CalendarGrid(
     }
 }
 
+/** A day cell at least this tall has room for the event dot below its number. */
+private val DOT_BELOW_MIN_HEIGHT = 29.dp
+
 @Composable
 private fun DayCell(
     day: Int,
@@ -1305,15 +1310,23 @@ private fun DayCell(
                 .padding(start = if (hasBooxNotes) 5.dp else 0.dp, top = 1.dp)
         )
 
-        // Event indicator - one dot below the day number (shows calendar events)
+        // Event indicator - one dot below the day number (shows calendar events); in rows too short for
+        // that (the tablet on its side, Dec 2026) it sits to the right of the number
         if (hasEvents) {
+            val dotSize = EInkTheme.CalendarGrid.eventIndicatorHeight
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = EInkTheme.CalendarGrid.eventIndicatorBottomPadding)
-                    .width(EInkTheme.CalendarGrid.eventIndicatorWidth)
-                    .height(EInkTheme.CalendarGrid.eventIndicatorHeight)
-                    .background(color = dotColor, shape = RoundedCornerShape(EInkTheme.CalendarGrid.eventIndicatorCornerRadius))
+                    .matchParentSize()
+                    .drawBehind {
+                        val radius = dotSize.toPx() / 2f
+                        val center = if (size.height < DOT_BELOW_MIN_HEIGHT.toPx()) {
+                            val fromMiddle = (if (day < 10) 11.dp else 16.dp) + (if (hasBooxNotes) 2.5.dp else 0.dp)
+                            Offset(size.width / 2f + fromMiddle.toPx(), minOf(size.height / 2f, 11.5.dp.toPx()))
+                        } else {
+                            Offset(size.width / 2f, size.height - EInkTheme.CalendarGrid.eventIndicatorBottomPadding.toPx() - radius)
+                        }
+                        drawCircle(dotColor, radius, center)
+                    }
             )
         }
     }

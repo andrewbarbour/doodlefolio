@@ -1,8 +1,10 @@
 package com.boox.day.documents
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
+import androidx.compose.ui.geometry.Offset
 import com.artifex.mupdf.fitz.Document
 import com.artifex.mupdf.fitz.Matrix
 import com.artifex.mupdf.fitz.PDFAnnotation
@@ -16,11 +18,16 @@ import com.artifex.mupdf.fitz.android.AndroidDrawDevice
 import com.boox.day.data.db.Stroke
 import com.boox.day.editor.utils.Pen
 import com.boox.day.editor.utils.isWideMarker
+import com.boox.day.editor.drawing.drawStroke
 import com.boox.day.editor.drawing.markerAlpha
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.PI
+import kotlin.math.ceil
+import kotlin.math.hypot
+import kotlin.math.sqrt
 
 class UnreadablePdf(message: String) : Exception(message)
 
@@ -197,14 +204,66 @@ class ReviewPdf private constructor(private val document: Document, val pageCoun
             return if (points.size == 1) listOf(points[0], points[0].first + 0.5f to points[0].second) else points
         }
 
-        /** A PDF ink line has one width: for the pens that follow pressure, their width at the line's average pressure. */
+        /** A PDF ink line has one width: for the pens that follow pressure, the line's average width. */
         internal fun inkWidth(stroke: Stroke): Float = when (stroke.pen) {
-            Pen.FOUNTAIN, Pen.BRUSH, Pen.PENCIL -> {
-                val pressed = stroke.points.map { it.pressure ?: 0f }.average().toFloat() / stroke.maxPressure.coerceAtLeast(1)
-                stroke.size * (0.6f + 0.4f * pressed.coerceIn(0f, 1f))
-            }
+            Pen.BRUSH -> drawnWidth(stroke) ?: pressedWidth(stroke)
+            Pen.FOUNTAIN, Pen.PENCIL -> pressedWidth(stroke)
             else -> stroke.size
         }
+
+        private fun pressedWidth(stroke: Stroke): Float {
+            val pressed = stroke.points.map { it.pressure ?: 0f }.average().toFloat() / stroke.maxPressure.coerceAtLeast(1)
+            return stroke.size * (0.6f + 0.4f * pressed.coerceIn(0f, 1f))
+        }
+
+        /**
+         * The average width [stroke] has on screen. Only the pen library knows how wide its Brush gets,
+         * so this draws the line pulled out straight (it can't cross itself then) and divides the ink
+         * by the length. Null when nothing was drawn.
+         */
+        internal fun drawnWidth(stroke: Stroke): Float? {
+            if (stroke.points.size < 2) return null
+            val margin = stroke.size * 4 + 8
+            var total = 0.0
+            var length = 0.0
+            var from = 0
+            while (from < stroke.points.lastIndex) {
+                // One piece of the line, short enough for a small picture
+                val piece = mutableListOf(stroke.points[from].copy(x = margin, y = margin))
+                var x = 0f
+                var i = from
+                while (i < stroke.points.lastIndex && (i == from || x < STRAIGHT_PIECE)) {
+                    val a = stroke.points[i]
+                    val p = stroke.points[++i]
+                    // A page is about 2000 units, so no step comes near this limit
+                    x += hypot(p.x - a.x, p.y - a.y).coerceAtMost(STRAIGHT_PIECE)
+                    piece += p.copy(x = margin + x, y = margin)
+                }
+                from = i
+                val ink = inkArea(stroke.copy(points = piece), ceil(x + 2 * margin).toInt(), ceil(2 * margin).toInt())
+                // ink = width x length + the two round ends (a circle), solved for the width
+                val width = (sqrt(x.toDouble() * x + PI * ink) - x) * 2 / PI
+                val weight = x + 0.01
+                total += width * weight
+                length += weight
+            }
+            return (total / length).toFloat().takeIf { it > 0.1f }
+        }
+
+        /** How many pixels of a [w] x [h] picture [stroke] covers. */
+        private fun inkArea(stroke: Stroke, w: Int, h: Int): Double {
+            val picture = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            try {
+                drawStroke(Canvas(picture), stroke, Offset.Zero, colorOverride = Color.BLACK)
+                val pixels = IntArray(w * h)
+                picture.getPixels(pixels, 0, w, 0, 0, w, h)
+                return pixels.sumOf { (it ushr 24).toLong() } / 255.0
+            } finally {
+                picture.recycle()
+            }
+        }
+
+        private const val STRAIGHT_PIECE = 2000f
 
         internal fun rgb(color: Int) = floatArrayOf(Color.red(color) / 255f, Color.green(color) / 255f, Color.blue(color) / 255f)
     }

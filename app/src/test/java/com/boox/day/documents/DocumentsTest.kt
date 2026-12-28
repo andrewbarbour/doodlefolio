@@ -19,6 +19,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.time.LocalDate
 
@@ -88,6 +89,16 @@ class DocumentsTest {
         assertEquals(Pen.BRUSH, later.pen)
         assertEquals(brush, later.penSettings.getValue(Pen.BRUSH.penName))
         assertEquals(red, later.penSettings.getValue(Pen.BALLPEN.penName))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a drawn line's width is measured, crossed or long`() {
+        fun drawn(vararg at: Pair<Float, Float>) = ReviewPdf.drawnWidth(ReviewPageView.strokeOf(at.map { StrokePoint(it.first, it.second, 2000f) }, Pen.BALLPEN, style))!!
+        assertEquals(5f, drawn(0f to 50f, 90f to 50f), 0.3f)
+        // Back and forth over itself, and longer than one measured piece
+        assertEquals(5f, drawn(0f to 50f, 90f to 50f, 0f to 50f, 90f to 50f), 0.3f)
+        assertEquals(5f, drawn(*(0..60).map { it * 100f to 50f }.toTypedArray()), 0.3f)
     }
 
     @Test

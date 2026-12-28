@@ -307,6 +307,7 @@ internal object NotificationNavigation {
         if (com.boox.day.widget.MyDayWidget.isWidgetLaunchIntent(intent)) {
             val today = todayProvider().toString()
             com.boox.day.week.WeekUi.close()
+            com.boox.day.documents.DocumentsUi.close()
             com.boox.day.ui.FullScreenState.collapse()
             when (intent.action) {
                 com.boox.day.widget.MyDayWidget.ACTION_NEW_EVENT -> {

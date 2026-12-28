@@ -315,6 +315,18 @@ fun MonthHeaderWithToolbar(
         }
     }
 
+    // Documents: PDFs and Google Docs to mark up (Dec 2026)
+    val documentsButton: @Composable () -> Unit = {
+        IconButton(onClick = com.boox.day.documents.DocumentsUi::open, modifier = Modifier.size(EInkTheme.Global.touchTarget)) {
+            Icon(
+                painter = painterResource(R.drawable.ic_file_document),
+                contentDescription = "Documents",
+                modifier = Modifier.size(EInkTheme.CalendarToolbar.iconSizeStandard),
+                tint = EInkTheme.Colors.primary
+            )
+        }
+    }
+
     // Sync icon with static E-Ink state (no 1s continuous rotation), pending count badge, and monochrome-safe error badge
     val syncIcon: @Composable () -> Unit = {
             Box {
@@ -445,6 +457,10 @@ fun MonthHeaderWithToolbar(
             }
     }
 
+    // A tablet held upright: with Documents in the header (Dec 2026) the gear only fits with "Dec" for
+    // December, and without the words beside the sync icon, which shows its state itself
+    val tightHeader = !LayoutProfiles.isNarrowScreen && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 760
+
     // Sync button with spinning animation, pending badge, and status text
     val syncButton: @Composable () -> Unit = {
         Row(
@@ -452,7 +468,7 @@ fun MonthHeaderWithToolbar(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             syncIcon()
-            syncStatusText()
+            if (!tightHeader) syncStatusText()
         }
     }
 
@@ -641,11 +657,11 @@ fun MonthHeaderWithToolbar(
         // (Go 6): the label takes the month's own width, so the six header buttons fit at touch size
         Box(
             modifier = if (LayoutProfiles.isNarrowScreen) Modifier.padding(end = 8.dp)
-            else Modifier.width(EInkTheme.CalendarToolbar.monthLabelWidth * LocalDensity.current.fontScale),
+            else Modifier.width((if (tightHeader) 54.dp else EInkTheme.CalendarToolbar.monthLabelWidth) * LocalDensity.current.fontScale),
             contentAlignment = Alignment.CenterStart
         ) {
             Text(
-                text = monthNames[month],
+                text = if (tightHeader) monthNames[month].take(3) else monthNames[month],
                 fontSize = EInkTheme.CalendarToolbar.monthFontSize,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
@@ -758,6 +774,10 @@ fun MonthHeaderWithToolbar(
             Spacer(modifier = Modifier.width(7.dp))
 
             addEventButton()
+
+            Spacer(modifier = Modifier.width(7.dp))
+
+            documentsButton()
 
             Spacer(modifier = Modifier.width(8.dp))
 

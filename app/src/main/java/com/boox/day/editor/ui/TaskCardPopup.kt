@@ -478,6 +478,10 @@ private fun MainList(
         else if (list.fixedReason == null && actions.onListChange != null) ValueLine("List", name) { go(TaskCardScreen.List) }
         else InfoLine("List", list.fixedReason?.let { "$name ($it)" } ?: name)
     }
+    // Made from a marked-up document (Dec 2026): back to the page it is about
+    com.boox.day.documents.DocumentLink.find(task.notes)?.let { from ->
+        ValueLine("Document", "Open page ${from.page + 1}") { com.boox.day.documents.DocumentsUi.openAt(from) }
+    }
     actions.onSaveNotes?.let { save -> InlineNotes(task) { onNotesSaved(it); save(it) } }
 }
 

@@ -133,7 +133,7 @@ interface TextAnnotationDao {
             NULL as dayDate,
             content as snippet
         FROM text_annotations
-        WHERE content LIKE '%' || :query || '%'
+        WHERE content LIKE '%' || :query || '%' AND sourceType NOT IN ('pdf_comment', 'pdf_highlight')
         ORDER BY createdAt DESC
         LIMIT :limit
     """)

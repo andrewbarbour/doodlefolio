@@ -6,6 +6,8 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.PopupPositionProvider
+import com.boox.day.documents.DocumentsHost
+import com.boox.day.documents.DocumentsUi
 import com.boox.day.meetings.MeetingPrepHost
 import com.boox.day.meetings.MeetingPrepUi
 import com.boox.day.meetings.MeetingRecapHost
@@ -24,7 +26,7 @@ import com.boox.day.week.WeekUi
  */
 object AppOverlays {
     val isOpen: Boolean get() =
-        WeekUi.isOpen || ScheduleUi.isOpen || MeetingRecapUi.isOpen || MeetingPrepUi.isOpen || ShareUi.isOpen || SupportPopup.isOpen
+        WeekUi.isOpen || ScheduleUi.isOpen || MeetingRecapUi.isOpen || MeetingPrepUi.isOpen || ShareUi.isOpen || SupportPopup.isOpen || DocumentsUi.isOpen
 }
 
 @Composable
@@ -34,6 +36,7 @@ fun AppOverlaysHost() {
     MeetingRecapHost()
     MeetingPrepHost()
     ShareHost()
+    DocumentsHost()
 }
 
 /**

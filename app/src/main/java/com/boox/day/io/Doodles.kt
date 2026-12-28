@@ -43,6 +43,7 @@ object Doodles {
     const val DRIVE_FOLDER_NAME = "Doodles"
     internal const val ROLE_DRIVE_ROOT = "doodleFolioRoot"
     internal const val ROLE_DRIVE_DOODLES = "doodles"
+    internal const val ROLE_DRIVE_REVIEWED = "reviewed"
 
     private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm.ss")
 
@@ -102,6 +103,22 @@ object Doodles {
         findTagged(drive, ROLE_DRIVE_DOODLES)?.let { return it }
         val root = findTagged(drive, ROLE_DRIVE_ROOT) ?: createFolder(drive, DRIVE_ROOT_NAME, null, ROLE_DRIVE_ROOT)
         return createFolder(drive, DRIVE_FOLDER_NAME, root, ROLE_DRIVE_DOODLES)
+    }
+
+    /** "DoodleFolio/Reviewed", for marked-up PDFs (documents/ReviewShare), found and made the same way. */
+    internal fun reviewedFolder(drive: Drive): String {
+        findTagged(drive, ROLE_DRIVE_REVIEWED)?.let { return it }
+        val root = findTagged(drive, ROLE_DRIVE_ROOT) ?: createFolder(drive, DRIVE_ROOT_NAME, null, ROLE_DRIVE_ROOT)
+        return createFolder(drive, "Reviewed", root, ROLE_DRIVE_REVIEWED)
+    }
+
+    /** Puts [content] in the folder as [name], over the app's own earlier file of that name. */
+    internal fun uploadOrReplace(drive: Drive, folderId: String, name: String, content: com.google.api.client.http.AbstractInputStreamContent) {
+        val there = drive.files().list()
+            .setQ("name='${DriveFolderRoles.escapeQueryLiteral(name)}' and '$folderId' in parents and trashed=false")
+            .setSpaces("drive").setFields("files(id)").setPageSize(1).execute().files?.firstOrNull()?.id
+        if (there != null) drive.files().update(there, DriveFile(), content).setFields("id").execute()
+        else drive.files().create(DriveFile().apply { this.name = name; parents = listOf(folderId) }, content).setFields("id").execute()
     }
 
     private fun findTagged(drive: Drive, role: String): String? {

@@ -2,6 +2,7 @@ package com.boox.day.documents
 
 import android.app.Application
 import android.graphics.Rect
+import android.os.Looper
 import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.test.core.app.ApplicationProvider
@@ -18,7 +19,9 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.Duration
 
 /** A hand resting on a document does what it does on the Memos page: nothing (Dec 2026). */
 @RunWith(RobolectricTestRunner::class)
@@ -27,6 +30,8 @@ class ReviewPalmTest {
     private val lines = ArrayList<Marks>()
     private val turns = ArrayList<Int>()
     private val opened = ArrayList<TextAnnotation>()
+    private var held = 0
+    private var place = 0f to 0f
     private var seen: Rect? = null
     private var pageWidth = 0f
 
@@ -35,6 +40,8 @@ class ReviewPalmTest {
         override fun onTextDrag(ax: Float, ay: Float, bx: Float, by: Float, done: Boolean) = Unit
         override fun onCommentAt(x: Float, y: Float) = Unit
         override fun onOpenNote(note: TextAnnotation) { opened += note }
+        override fun onCommentHeld() { held++ }
+        override fun onPlace(scale: Float, top: Float) { place = scale to top }
         override fun onSelection(marks: Marks) = Unit
         override fun onTurn(by: Int) { turns += by }
         override fun onNeedPicture(width: Float, clip: Rect, whole: Boolean) { if (!whole) { seen = Rect(clip); pageWidth = width } }
@@ -176,6 +183,74 @@ class ReviewPalmTest {
         assertEquals(0, opened.size)
         land(0, 800f, y); lift(0)
         assertEquals(1, opened.size)
+    }
+
+    /** A comment at (800, 200) on the screen, and [tool] held on it for [ms]. */
+    private fun holdComment(tool: Int, ms: Long = 1000) {
+        view.show(3000f, Marks(emptyList(), listOf(ReviewStore.comment("x", 800f, 200f))))
+        land(0, 800f, 200f, tool)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+        now += ms
+    }
+
+    @Test
+    fun `a comment held and dragged moves, with every tool and with a finger`() {
+        for (tool in listOf(ReviewTool.PEN, ReviewTool.TEXT, ReviewTool.COMMENT, ReviewTool.LASSO)) for (hand in listOf(PEN, FINGER)) {
+            lines.clear()
+            now += PAN_PEN_GUARD_MS
+            view.tool = tool
+            holdComment(hand); move(Triple(0, 500f, 600f)); lift(0)
+            val added = lines.single()
+            assertEquals("$tool", 0, added.strokes.size)
+            assertEquals("$tool", 500f to 600f, added.notes.single().let { it.x to it.y })
+        }
+        assertEquals(0, opened.size)
+    }
+
+    @Test
+    fun `the page keeps its place when the comments open beside it`() {
+        view.picture(android.graphics.Bitmap.createBitmap(160, 300, android.graphics.Bitmap.Config.ARGB_8888), 1600f, Rect(0, 0, 1600, 3000), true)
+        land(0, 500f, 700f); land(1, 700f, 700f)
+        move(Triple(0, 500f, 700f - far), Triple(1, 700f, 700f - far)); lift(1); lift(0)
+        val top = -place.second / place.first
+        assertTrue(top > 0f)
+        view.layout(0, 0, 1200, 900)
+        assertEquals(0.75f, place.first, 0.001f)
+        assertEquals(top, -place.second / place.first, 1f)
+    }
+
+    @Test
+    fun `comments sit level with their icons, never over each other or past the bottom`() {
+        assertEquals(listOf(100, 400), placeComments(listOf(100, 400), listOf(80, 80), 1000, 10))
+        assertEquals(listOf(100, 190, 280), placeComments(listOf(100, 110, 120), listOf(80, 80, 80), 1000, 10))
+        assertEquals(listOf(830, 920), placeComments(listOf(900, 950), listOf(80, 80), 1000, 10))
+        // More than fits: one under the other from the top, to scroll
+        assertEquals(listOf(0, 610), placeComments(listOf(900, 950), listOf(600, 600), 1000, 10))
+    }
+
+    @Test
+    fun `a comment held but not dragged stays, and nothing is drawn or opened`() {
+        holdComment(PEN); lift(0)
+        assertEquals(listOf(0, 0, 1), listOf(lines.size, opened.size, held))
+    }
+
+    @Test
+    fun `writing across a comment draws a line and leaves the comment`() {
+        holdComment(PEN, ms = 50); move(Triple(0, 500f, 600f))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        lift(0)
+        assertEquals(1, lines.single().strokes.size)
+        assertEquals(0, lines.single().notes.size)
+    }
+
+    @Test
+    fun `a palm on a comment never moves it once the pen or another finger lands`() {
+        holdComment(FINGER); land(1, 200f, 600f, PEN); move(Triple(0, 500f, 600f), Triple(1, 300f, 600f)); lift(1); lift(0)
+        assertEquals(0, lines.single().notes.size)
+        lines.clear()
+        now += PAN_PEN_GUARD_MS
+        holdComment(FINGER); land(1, 900f, 600f); move(Triple(0, 500f, 600f)); lift(1); lift(0)
+        assertEquals(0, lines.size)
     }
 
     private companion object {

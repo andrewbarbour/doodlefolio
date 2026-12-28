@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -434,10 +435,10 @@ private fun Heading(text: String) = Text(
 
 /** A card in the middle of the screen, clear of the keyboard; Back or a tap outside closes it. */
 @Composable
-internal fun Card(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun Card(onClose: () -> Unit, width: Dp = 440.dp, content: @Composable ColumnScope.() -> Unit) {
     TypingPopup(rememberCardTyping(), onClose) {
         Column(
-            Modifier.width(440.dp)
+            Modifier.width(width)
                 .background(EInkTheme.PopupOverlay.background, RoundedCornerShape(EInkTheme.ModernDialog.cornerRadius))
                 .border(EInkTheme.PopupOverlay.borderWidth, EInkTheme.PopupOverlay.borderColor, RoundedCornerShape(EInkTheme.ModernDialog.cornerRadius))
                 .noRippleClickable { }  // taps inside don't close

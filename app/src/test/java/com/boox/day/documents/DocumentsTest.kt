@@ -246,6 +246,19 @@ class DocumentsTest {
     }
 
     @Test
+    fun `Documents shows the list, also from a page a task opened, and Home closes everything`() {
+        DocumentsUi.openAt(DocumentLink.Target("doc-a", 2))
+        DocumentsUi.open()
+        assertTrue(DocumentsUi.isOpen)
+        assertNull(DocumentsUi.document)
+
+        DocumentsUi.show("doc-a")
+        DocumentsUi.close()
+        assertFalse(DocumentsUi.isOpen)
+        assertNull(DocumentsUi.document)
+    }
+
+    @Test
     fun `only PDFs and Google Docs in the chosen folder are listed`() {
         val query = DriveDocuments.documentsQuery("a'b")
         assertTrue(query.startsWith("'a\\'b' in parents and "))

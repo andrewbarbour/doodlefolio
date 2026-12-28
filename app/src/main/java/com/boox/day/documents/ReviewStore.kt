@@ -218,6 +218,11 @@ class ReviewStore(context: Context) {
             ?.let { runCatching { json.decodeFromString<List<DriveItem>>(it) }.getOrNull() }.orEmpty()
         set(value) = prefs.edit().putString("folder_list", json.encodeToString(value)).apply()
 
+    /** Whether the comments are shown in the margin beside the page. */
+    var showComments: Boolean
+        get() = prefs.getBoolean("show_comments", false)
+        set(value) = prefs.edit().putBoolean("show_comments", value).apply()
+
     /** The pen last drawn with in a document, and each pen's colour and width here: apart from the planner's. */
     var pen: Pen
         get() = Pen.fromString(prefs.getString("pen", null))

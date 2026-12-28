@@ -8,8 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,10 +24,12 @@ import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
 import androidx.compose.material.TextFieldDefaults
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.TabletAndroid
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +48,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -87,6 +93,7 @@ import com.boox.day.ui.components.EinkPrimaryButton
 import com.boox.day.ui.components.EinkSecondaryButton
 import com.boox.day.ui.components.keyboardHeight
 import com.boox.day.ui.dialogs.VoiceInputDialog
+import com.boox.day.ui.components.disabledButtonLook
 import com.boox.day.ui.noRippleClickable
 import com.boox.day.ui.theme.EInkTheme
 import kotlinx.coroutines.CancellationException
@@ -129,6 +136,20 @@ internal class ReviewSession(
 
     private val history = EditHistory()
     private var marks = Marks()
+        set(value) {
+            field = value
+            comments = value.notes.filter { it.sourceType == ReviewStore.COMMENT }.sortedBy { it.y }
+        }
+    /** The page's comments, from the top down. */
+    var comments by mutableStateOf<List<TextAnnotation>>(emptyList())
+        private set
+    var showComments by mutableStateOf(store.showComments)
+        private set
+    /** Where the page is on the screen: see [ReviewPageView.Events.onPlace]. */
+    var pageScale by mutableStateOf(1f)
+        private set
+    var pageTop by mutableStateOf(0f)
+        private set
     private var height = 0f
     private var view: ReviewPageView? = null
     private var turning: Job? = null
@@ -211,6 +232,11 @@ internal class ReviewSession(
 
     fun clearSelection() = view?.clearSelection()
 
+    fun toggleComments() {
+        showComments = !showComments
+        store.showComments = showComments
+    }
+
     override fun onEdit(removed: Marks, added: Marks) {
         val edit = Edit(page, removed, added)
         history.add(edit)
@@ -238,6 +264,8 @@ internal class ReviewSession(
 
     override fun onCommentAt(x: Float, y: Float) { card = Card.NewComment(x, y) }
     override fun onOpenNote(note: TextAnnotation) { card = Card.Note(note) }
+    override fun onCommentHeld() { message = "To move a comment, hold it, then drag it before you lift." }
+    override fun onPlace(scale: Float, top: Float) { pageScale = scale; pageTop = top }
     override fun onSelection(marks: Marks) { selection = marks }
     override fun onTurn(by: Int) { if (page + by in 0 until pdf.pageCount) turnTo(page + by) }
 
@@ -293,7 +321,8 @@ internal fun ReviewPage(open: DocumentsUi.Open) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(problem ?: "Opening…", fontSize = EInkTheme.Typography.bodyLarge, color = EInkTheme.Colors.primary)
                     if (problem != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        EinkSecondaryButton(text = "Back", onClick = DocumentsUi::closeDocument)
+                        EinkSecondaryButton(text = "Home", onClick = DocumentsUi::close)
+                        EinkSecondaryButton(text = "Documents", width = 130.dp, onClick = DocumentsUi::open)
                         val lost = missing
                         val email = remember { DriveDocsAuth.account(context) }
                         if (lost?.driveId != null && email != null) EinkPrimaryButton(text = "Get It Again", width = 130.dp, onClick = {
@@ -315,25 +344,27 @@ internal fun ReviewPage(open: DocumentsUi.Open) {
                 }
             } else {
                 val wide = maxWidth > maxHeight
-                val width = maxWidth
                 Column(Modifier.fillMaxSize()) {
                     if (wide) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        TitlePart(now, Modifier.weight(1f)) { Tools(now, room = width - 330.dp) }
+                        TitlePart(now, Modifier.weight(1f)) { Tools(now) }
                     } else {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { TitlePart(now, Modifier.weight(1f)) {} }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) { Tools(now, room = width) }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) { Tools(now) }
                     }
                     Line()
                     Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
-                        AndroidView(
-                            factory = { ReviewPageView(it, now).also(now::attach) },
-                            update = {
-                                it.tool = now.tool
-                                it.inkPen = now.pen
-                                it.style = now.style
-                            },
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        Row(Modifier.fillMaxSize()) {
+                            AndroidView(
+                                factory = { ReviewPageView(it, now).also(now::attach) },
+                                update = {
+                                    it.tool = now.tool
+                                    it.inkPen = now.pen
+                                    it.style = now.style
+                                },
+                                modifier = Modifier.weight(1f).fillMaxHeight()
+                            )
+                            if (now.showComments) CommentMargin(now)
+                        }
                         BottomBar(now, Modifier.align(Alignment.BottomCenter))
                     }
                 }
@@ -344,10 +375,18 @@ internal fun ReviewPage(open: DocumentsUi.Open) {
     session?.let { Cards(it) }
 }
 
-/** Back, the title, [middle], the page arrows and Share. */
+private val SHARE_WIDTH = 80.dp
+
+/** Home and Documents, the title, [middle], the page arrows, the comments and Share. */
 @Composable
 private fun TitlePart(session: ReviewSession, title: Modifier, middle: @Composable () -> Unit) {
-    Row(title) { ExitButton(session.document.title, DocumentsUi::closeDocument) }
+    Row(title, verticalAlignment = Alignment.CenterVertically) {
+        ExitButtons(onHome = DocumentsUi::close, onDocuments = DocumentsUi::open)
+        Text(
+            session.document.title, fontSize = EInkTheme.Typography.bodyLarge, color = EInkTheme.Colors.primary,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp)
+        )
+    }
     middle()
     IconTap(rememberVectorPainter(Icons.AutoMirrored.Filled.KeyboardArrowLeft), "Previous page", enabled = session.page > 0) { session.onTurn(-1) }
     Text(
@@ -356,7 +395,15 @@ private fun TitlePart(session: ReviewSession, title: Modifier, middle: @Composab
             .semantics { contentDescription = "Page ${session.page + 1} of ${session.pdf.pageCount}, go to a page" }
     )
     IconTap(rememberVectorPainter(Icons.AutoMirrored.Filled.KeyboardArrowRight), "Next page", enabled = session.page < session.pdf.pageCount - 1) { session.onTurn(1) }
-    IconTap(painterResource(R.drawable.share_40px), "Export marked-up copy") { session.card = ReviewSession.Card.Export }
+    IconTap(
+        rememberVectorPainter(Icons.AutoMirrored.Filled.Comment), if (session.showComments) "Hide comments" else "Show comments",
+        selected = session.showComments, onClick = session::toggleComments
+    )
+    // The whole corner of the bar, up to the screen's edges: easy to hit
+    Box(
+        Modifier.size(SHARE_WIDTH, REVIEW_BAR_HEIGHT).noRippleClickable { session.card = ReviewSession.Card.Export },
+        contentAlignment = Alignment.Center
+    ) { Icon(painterResource(R.drawable.share_40px), contentDescription = "Export marked-up copy", tint = EInkTheme.Colors.primary, modifier = Modifier.size(32.dp)) }
 }
 
 /** What can be done with the lasso's selection, or a message that goes by itself. */
@@ -610,32 +657,53 @@ private fun ExportCard(session: ReviewSession, onClose: () -> Unit) {
         }
     }
 
-    Card(onClose) {
+    Card(onClose, width = 580.dp) {
         CardTitle("Export marked-up copy")
         Text(
             "Makes a new PDF with your marks and comments in it. The original isn't changed.",
             fontSize = EInkTheme.Typography.bodyLarge, color = EInkTheme.Colors.primary
         )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (email != null) ExportButton(painterResource(R.drawable.ic_google_drive), "Google Drive", !working, tinted = false) {
+                export {
+                    val copy = ReviewShare.make(context, session.store, session.document, ReviewShare.UPLOADS)
+                    ReviewShare.sendToDrive(context, copy, email)
+                    "On its way to the DoodleFolio/Reviewed folder in Google Drive. Without a connection, it goes when there is one."
+                }
+            }
+            ExportButton(rememberVectorPainter(Icons.Default.TabletAndroid), "This tablet", !working) {
+                export { "Saved in Documents/DoodleFolio/Reviewed as ${ReviewShare.saveOnTablet(context, ReviewShare.make(context, session.store, session.document))}" }
+            }
+            ExportButton(painterResource(R.drawable.share_40px), "Share", !working) {
+                export {
+                    FileShare.share(context, listOf(android.net.Uri.fromFile(ReviewShare.make(context, session.store, session.document))), DriveItem.PDF)
+                    null
+                }
+            }
+        }
         (if (working) "Making the copy…" else result)?.let {
             Text(it, fontSize = EInkTheme.Typography.bodyLarge, fontWeight = FontWeight.Bold, color = EInkTheme.Colors.primary)
         }
-        if (email != null) EinkSecondaryButton(text = "Save to Google Drive", width = 220.dp, enabled = !working, onClick = {
-            export {
-                val copy = ReviewShare.make(context, session.store, session.document, ReviewShare.UPLOADS)
-                ReviewShare.sendToDrive(context, copy, email)
-                "On its way to the DoodleFolio/Reviewed folder in Google Drive. Without a connection, it goes when there is one."
-            }
-        })
-        EinkSecondaryButton(text = "Save on This Tablet", width = 220.dp, enabled = !working, onClick = {
-            export { "Saved in Documents/DoodleFolio/Reviewed as ${ReviewShare.saveOnTablet(context, ReviewShare.make(context, session.store, session.document))}" }
-        })
-        EinkSecondaryButton(text = "Share", width = 220.dp, enabled = !working, onClick = {
-            export {
-                FileShare.share(context, listOf(android.net.Uri.fromFile(ReviewShare.make(context, session.store, session.document))), DriveItem.PDF)
-                null
-            }
-        })
         Buttons { EinkSecondaryButton(text = "Close", onClick = onClose) }
+    }
+}
+
+/** One place for the copy to go: its icon and name. They share the card's width. */
+@Composable
+private fun RowScope.ExportButton(icon: Painter, text: String, enabled: Boolean, tinted: Boolean = true, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(EInkTheme.ModernDialog.PrimaryButton.cornerRadius)
+    val color = if (enabled) EInkTheme.Colors.primary else EInkTheme.Button.disabledTextColor
+    Row(
+        Modifier.weight(1f).height(56.dp)
+            .then(
+                if (enabled) Modifier.background(EInkTheme.ModernDialog.background, shape).border(EInkTheme.ModernDialog.borderWidth, EInkTheme.ModernDialog.borderColor, shape)
+                else Modifier.disabledButtonLook()
+            )
+            .noRippleClickable(enabled = enabled, onClick = onClick),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, tint = if (tinted) color else Color.Unspecified, modifier = Modifier.size(26.dp))
+        Text(text, fontWeight = FontWeight.Bold, fontSize = EInkTheme.Button.fontSize, color = color, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
     }
 }
 

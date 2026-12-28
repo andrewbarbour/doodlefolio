@@ -7,11 +7,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.Icon
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -24,8 +21,8 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.boox.day.R
@@ -41,7 +38,6 @@ import com.boox.day.editor.tools.withColor
 import com.boox.day.editor.tools.withWidth
 import com.boox.day.editor.ui.toolbar.ColorPickerPopup
 import com.boox.day.editor.ui.toolbar.ColorSwatchButton
-import com.boox.day.editor.ui.toolbar.ColorSwatchRow
 import com.boox.day.editor.ui.toolbar.DrawingToolsButton
 import com.boox.day.editor.ui.toolbar.PANEL_WIDTH
 import com.boox.day.editor.ui.toolbar.PaletteEditActions
@@ -58,18 +54,16 @@ import com.boox.day.ui.theme.EInkTheme
  * the planner's pen alone. Edited palettes are shared.
  */
 
-/** The bar's height: taller than its buttons, so Back is easy to hit at the screen's edge. */
+/** The bar's height: taller than its buttons, so Home and Documents are easy to hit at the screen's edge. */
 internal val REVIEW_BAR_HEIGHT = 56.dp
 
-/** All the tools with the colours side by side, in dp; narrower than this, the colours fold into one button. */
-internal const val TOOLS_WIDTH = 648
-
 /**
- * Leaves the document: the arrow and the title together, the full height of the bar. It takes a
- * finger even while the app only takes the pen, as the page does.
+ * The two ways out of a document, named and the full height of the bar: Home is the planner (or the
+ * task the document was opened from), Documents is the list. They take a finger even while the app
+ * only takes the pen, as the page does.
  */
 @Composable
-internal fun ExitButton(title: String, onClick: () -> Unit) {
+internal fun ExitButtons(onHome: () -> Unit, onDocuments: () -> Unit) {
     val view = LocalView.current
     DisposableEffect(Unit) { onDispose { PenOnlyTouch.documentExit = null } }
     Row(
@@ -79,21 +73,28 @@ internal fun ExitButton(title: String, onClick: () -> Unit) {
                 val b = at.boundsInWindow()
                 PenOnlyTouch.documentExit = android.graphics.RectF(b.left + window[0], b.top + window[1], b.right + window[0], b.bottom + window[1])
             }
-            .noRippleClickable(onClick = onClick),
+    ) {
+        ExitButton(R.drawable.home, "Home", onHome)
+        ExitButton(R.drawable.format_list_bulleted_48px, "Documents", onDocuments)
+    }
+}
+
+@Composable
+private fun ExitButton(icon: Int, label: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxHeight().noRippleClickable(onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.width(72.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = EInkTheme.Colors.primary, modifier = Modifier.size(36.dp))
-        }
+        Icon(painterResource(icon), contentDescription = null, tint = EInkTheme.Colors.primary, modifier = Modifier.size(28.dp))
         Text(
-            title, fontSize = EInkTheme.Typography.bodyLarge, fontWeight = FontWeight.Bold, color = EInkTheme.Colors.primary,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = 16.dp)
+            label, fontSize = EInkTheme.Typography.bodyMedium, fontWeight = FontWeight.Bold, color = EInkTheme.Colors.primary,
+            maxLines = 1, modifier = Modifier.padding(start = 6.dp)
         )
     }
 }
 
 @Composable
-internal fun Tools(session: ReviewSession, room: Dp) {
+internal fun Tools(session: ReviewSession) {
     fun use(tool: ReviewTool) { session.message = null; session.tool = tool }
     DrawingToolsButton(
         currentPen = session.pen,
@@ -104,7 +105,7 @@ internal fun Tools(session: ReviewSession, room: Dp) {
         modifier = Modifier.padding(horizontal = 4.dp),
         isActive = session.tool == ReviewTool.PEN
     )
-    Colours(session, asRow = room >= TOOLS_WIDTH.dp)
+    Colours(session)
     val others = listOf(
         ReviewTool.TEXT to R.drawable.format_color_text_40px, ReviewTool.COMMENT to R.drawable.ic_comment_add,
         ReviewTool.ERASER to R.drawable.ink_eraser_40px, ReviewTool.LASSO to R.drawable.lasso_select_40px
@@ -123,9 +124,12 @@ internal fun Tools(session: ReviewSession, room: Dp) {
     )
 }
 
-/** The colours and width of the pen in hand, as on the main toolbar; printed text is marked in the Highlighter's colour. */
+/**
+ * The colour of the pen in hand, as on the Memos and Tasks toolbars: a tap opens the colours and the
+ * width under it. Printed text is marked in the Highlighter's colour.
+ */
 @Composable
-private fun Colours(session: ReviewSession, asRow: Boolean) {
+private fun Colours(session: ReviewSession) {
     val context = LocalContext.current
     val pen = session.inkPen
     val setting = session.settingOf(pen)
@@ -143,10 +147,7 @@ private fun Colours(session: ReviewSession, asRow: Boolean) {
         )
     })
     Box {
-        if (asRow) ColorSwatchRow(
-            currentColor = setting.color, onPick = pick, onMoreColors = { picking = true },
-            colors = palette.colors, widthControl = width(WIDTH_CONTROL_WIDTH)
-        ) else ColorSwatchButton(
+        ColorSwatchButton(
             currentColor = setting.color, onPick = pick, onMoreColors = { picking = true }, onOpenChange = {},
             colors = palette.colors, widthControl = width(WIDTH_CONTROL_WIDTH)
         )

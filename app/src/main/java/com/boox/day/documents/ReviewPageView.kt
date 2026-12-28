@@ -13,8 +13,12 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import androidx.compose.ui.geometry.Offset
 import com.boox.day.compat.PenOnlyTouch
 import com.boox.day.data.db.Stroke
@@ -34,6 +38,7 @@ import com.boox.day.editor.state.panAxis
 import com.boox.day.editor.state.panStartPx
 import com.boox.day.editor.utils.Pen
 import com.boox.day.editor.utils.PreciseEraser
+import java.util.Date
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -52,6 +57,7 @@ data class MarkStyle(val color: Int, val width: Float)
  * One PDF page to write on (Dec 2026). The pen uses the tool in hand. Fingers follow the Memos page's
  * rules: two moving together move the page (apart, they zoom it), one swipes to turn a page that fits
  * or taps a comment. A finger never draws, and a hand resting next to the pen does nothing.
+ * A comment held for a moment is picked up and dragged somewhere else, whatever the tool.
  *
  * The page and its saved marks are drawn once into [content], as big as the view; while the pen is
  * down only the new line is drawn over it, so writing stays quick however full the page is.
@@ -64,8 +70,12 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
         fun onTextDrag(ax: Float, ay: Float, bx: Float, by: Float, done: Boolean)
         fun onCommentAt(x: Float, y: Float)
         fun onOpenNote(note: TextAnnotation)
+        /** A comment was held and let go where it was: it can be moved, but wasn't. */
+        fun onCommentHeld()
         fun onSelection(marks: Marks)
         fun onTurn(by: Int)
+        /** Where the page is now: a mark at y is drawn at y * [scale] + [top], in this view's pixels. */
+        fun onPlace(scale: Float, top: Float)
         /** The page needs its part [clip] (pixels), with the whole page [width] pixels wide. */
         fun onNeedPicture(width: Float, clip: Rect, whole: Boolean)
     }
@@ -119,11 +129,13 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
         base = null; baseWidth = 0f; detail = null
         textPreview = emptyList()
         selection = Marks()
+        letGo()
         pen = null
         if (width > 0) fitPage()
     }
 
     fun setMarks(value: Marks) {
+        letGo()
         marks = value
         select(Marks())
         compose()
@@ -143,11 +155,12 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
 
     private fun pageWidthPx() = ReviewStore.PAGE_WIDTH * scale
     private fun wholeScale() = min(width / ReviewStore.PAGE_WIDTH, height / pageHeight)
+    private fun fitScale(w: Int, h: Int) = if (w > h) w / ReviewStore.PAGE_WIDTH else min(w / ReviewStore.PAGE_WIDTH, h / pageHeight)
 
     /** The whole page upright; the full width on its side, where a whole page would be too small to read. */
     private fun fitPage() {
         if (pageHeight <= 0f || width == 0 || height == 0) return
-        scale = if (width > height) width / ReviewStore.PAGE_WIDTH else wholeScale()
+        scale = fitScale(width, height)
         panX = 0f; panY = 0f
         clampPan()
         // The whole page first, at a size that fits in memory however long the page is; sharper where it is seen
@@ -166,6 +179,17 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
             scale = scale.coerceAtLeast(wholeScale())
             clampPan()
             settle()
+        } else if (h == oldh && oldw > 0 && pageHeight > 0f && baseWidth > 0f) {
+            // The comments came or went beside the page: the same part of it stays in view, as far zoomed in
+            val zoom = scale / fitScale(oldw, h)
+            val middle = (oldw / 2f - panX) / scale
+            val top = -panY / scale
+            fitPage()
+            scale = (scale * zoom).coerceIn(wholeScale(), wholeScale() * MAX_ZOOM)
+            panX = w / 2f - middle * scale
+            panY = -top * scale
+            clampPan()
+            settle()
         } else fitPage()
         post { shareBounds() }
     }
@@ -179,6 +203,7 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        letGo()
         PenOnlyTouch.documentPage = null
     }
 
@@ -203,6 +228,7 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
         if (width == 0 || height == 0 || pageHeight <= 0f) return
         val bitmap = content ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { content = it }
         contentScale = scale; contentX = panX; contentY = panY
+        events.onPlace(scale, panY)
         val canvas = Canvas(bitmap)
         canvas.drawColor(DESK)
         canvas.save()
@@ -217,6 +243,7 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
         marks.notes.filter { it.sourceType == ReviewStore.TEXT_HIGHLIGHT }.forEach { drawQuads(canvas, ReviewStore.quadsOf(it), it.backgroundColor) }
         marks.strokes.forEach { if (it.id !in chosen) drawStroke(canvas, it, Offset.Zero) }
         val chosenNotes = selection.notes.mapTo(HashSet()) { it.id }
+        carry?.let { chosenNotes += it.note.id }
         marks.notes.forEach { if (it.sourceType == ReviewStore.COMMENT && it.id !in chosenNotes) drawComment(canvas, it.x, it.y) }
         canvas.restore()
         invalidate()
@@ -231,9 +258,9 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
         }
     }
 
-    /** A speech bubble, the same size on screen at every zoom. */
-    private fun drawComment(canvas: Canvas, x: Float, y: Float) {
-        val r = dp(COMMENT_DP) / 2f / scale
+    /** A speech bubble, the same size on screen at every zoom; [size] times as big while it is carried. */
+    private fun drawComment(canvas: Canvas, x: Float, y: Float, size: Float = 1f) {
+        val r = dp(COMMENT_DP) / 2f / scale * size
         val box = RectF(x - r, y - r, x + r, y + r * 0.6f)
         path.rewind()
         path.moveTo(x - r * 0.5f, y + r * 0.5f); path.lineTo(x - r * 0.5f, y + r); path.lineTo(x + r * 0.1f, y + r * 0.5f); path.close()
@@ -265,7 +292,9 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
         canvas.scale(scale, scale)
         if (textPreview.isNotEmpty()) drawQuads(canvas, textPreview, previewColor)
         drawSelection(canvas)
-        pen?.let { drawPen(canvas, it) }
+        val carried = carry
+        if (carried != null) drawComment(canvas, carried.x, carried.y, CARRIED_SIZE)
+        else pen?.let { drawPen(canvas, it) }
         canvas.restore()
     }
 
@@ -314,6 +343,67 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
         }
     }
 
+    // ── Moving a comment ──
+    // Held for a moment, a comment comes off the page and follows the pen (or the finger) until it lifts.
+
+    private class Carry(val note: TextAnnotation, val fromX: Float, val fromY: Float) {
+        var x = note.x
+        var y = note.y
+    }
+
+    private var carry: Carry? = null
+    private val holding = Handler(Looper.getMainLooper())
+
+    /** Whatever is under ([screenX], [screenY]) is picked up if the touch stays there. */
+    private fun awaitHold(screenX: Float, screenY: Float) {
+        val x = (screenX - panX) / scale
+        val y = (screenY - panY) / scale
+        val note = commentAt(x, y) ?: return
+        holding.postDelayed({
+            select(Marks())
+            textPreview = emptyList()
+            carry = Carry(note, x, y)
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            compose()
+        }, ViewConfiguration.getLongPressTimeout().toLong())
+    }
+
+    private fun stopHold() = holding.removeCallbacksAndMessages(null)
+
+    private fun carryTo(now: Carry, screenX: Float, screenY: Float) {
+        now.x = (now.note.x + (screenX - panX) / scale - now.fromX).coerceIn(0f, ReviewStore.PAGE_WIDTH)
+        now.y = (now.note.y + (screenY - panY) / scale - now.fromY).coerceIn(0f, pageHeight)
+        invalidate()
+    }
+
+    /** The touch lifted: the comment stays where it is now. A shaky hold doesn't count as a move. */
+    private fun putDown(now: Carry) {
+        carry = null
+        textPreview = emptyList()
+        val note = now.note
+        if (hypot(now.x - note.x, now.y - note.y) < dp(4f) / scale) {
+            compose()
+            events.onCommentHeld()
+            return
+        }
+        val removed = Marks(notes = listOf(note))
+        val added = Marks(notes = listOf(note.copy(x = now.x, y = now.y, updatedAt = Date())))
+        marks = marks.changed(removed, added)
+        compose()
+        events.onEdit(removed, added)
+    }
+
+    /** No hold and no move: a comment in the air goes back, and its touch does nothing more. */
+    private fun letGo() {
+        stopHold()
+        if (carry == null) return
+        carry = null
+        pen = null
+        finger = null
+        fingersSpent = true
+        compose()
+    }
+
     // ── Pen ──
 
     private enum class Grab { NONE, MOVE, RESIZE }
@@ -346,6 +436,7 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
         if (e.actionMasked == MotionEvent.ACTION_DOWN) {
             // Everything has lifted, even if an end was never reported
             if (pen != null) cancelPen(e.eventTime)
+            letGo()
             finger = null
             fingersSpent = false
         }
@@ -376,6 +467,7 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
     }
 
     private fun cancelPen(at: Long) {
+        letGo()
         pen = null
         penLiftedAt = at
         moveX = 0f; moveY = 0f; resize = 1f
@@ -395,6 +487,7 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
         val grab = if (using == ReviewTool.LASSO) grabAt(x, y) else Grab.NONE
         if (grab == Grab.NONE && !selection.isEmpty) select(Marks())
         pen = PenDown(using, e.getPointerId(i), grab, e.eventTime).also { it.add(e.getX(i), e.getY(i), e.getPressure(i), e.eventTime) }
+        if (grab == Grab.NONE && using != ReviewTool.ERASER) awaitHold(e.getX(i), e.getY(i))
         invalidate()
     }
 
@@ -411,10 +504,12 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
     private fun penMove(e: MotionEvent, pen: PenDown) {
         val i = e.findPointerIndex(pen.pointerId)
         if (i < 0) return
+        carry?.let { return carryTo(it, e.getX(i), e.getY(i)) }
         for (h in 0 until e.historySize) pen.add(e.getHistoricalX(i, h), e.getHistoricalY(i, h), e.getHistoricalPressure(i, h), e.getHistoricalEventTime(h))
         pen.add(e.getX(i), e.getY(i), e.getPressure(i), e.eventTime)
         val from = pen.points.first()
         val to = pen.points.last()
+        if (!isTap(pen.points, dp(8f) / scale)) stopHold()
         when (pen.grab) {
             Grab.MOVE -> { moveX = to.x - from.x; moveY = to.y - from.y }
             Grab.RESIZE -> resize = resizeFor(to.x, to.y)
@@ -430,6 +525,13 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
     }
 
     private fun penUp(e: MotionEvent, i: Int, pen: PenDown) {
+        stopHold()
+        carry?.let {
+            carryTo(it, e.getX(i), e.getY(i))
+            this.pen = null
+            penLiftedAt = e.eventTime
+            return putDown(it)
+        }
         pen.add(e.getX(i), e.getY(i), e.getPressure(i).coerceAtLeast(0.01f), e.eventTime)
         this.pen = null
         penLiftedAt = e.eventTime
@@ -473,9 +575,13 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
         events.onEdit(removed, added)
     }
 
-    private fun noteAt(x: Float, y: Float): TextAnnotation? {
+    private fun commentAt(x: Float, y: Float): TextAnnotation? {
         val near = dp(COMMENT_DP) * 0.7f / scale
         return marks.notes.lastOrNull { it.sourceType == ReviewStore.COMMENT && hypot(it.x - x, it.y - y) < near }
+    }
+
+    private fun noteAt(x: Float, y: Float): TextAnnotation? {
+        return commentAt(x, y)
             ?: marks.notes.lastOrNull { note -> ReviewStore.quadsOf(note).any { q -> x in min(q[0], q[6])..max(q[2], q[4]) && y in min(q[1], q[3])..max(q[5], q[7]) } }
     }
 
@@ -534,15 +640,21 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
     }
 
     private fun fingerDown(e: MotionEvent, i: Int) {
+        // A second finger: the page is what moves
+        if (finger != null) letGo()
         if (fingersSpent) return
         val now = finger ?: Finger(e.eventTime).also { finger = it }
         now.landed[e.getPointerId(i)] = Offset(e.getX(i), e.getY(i))
         now.several = now.landed.size > 1
         measure(e, now)
+        // Where one finger may tap a comment, it may move it too
+        if (!now.several && !PenOnlyTouch.on && penAtRest(e.eventTime)) awaitHold(e.getX(i), e.getY(i))
     }
 
     private fun fingerMove(e: MotionEvent) {
         val now = finger ?: return
+        carry?.let { return carryTo(it, e.x, e.y) }
+        if (now.landed.values.first().let { hypot(e.x - it.x, e.y - it.y) } >= TAP_MOVEMENT_TOLERANCE) stopHold()
         val from = now.centre
         val spread = now.spread
         measure(e, now)
@@ -558,6 +670,7 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
             scale = next
         } else movePage(now.axis.constrain(delta))
         clampPan()
+        events.onPlace(scale, panY)
         invalidate()
     }
 
@@ -571,6 +684,7 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
             now.axis = panAxis(travel)
             movePage(now.axis.constrain(travel)) // the page catches up
             clampPan()
+            events.onPlace(scale, panY)
             invalidate()
         } else now.moving = Moving.ZOOM
     }
@@ -578,6 +692,7 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
     private fun movePage(by: Offset) { panX += by.x; panY += by.y }
 
     private fun dropFingers() {
+        letGo()
         finger = null
         fingersSpent = true
         if (moved()) settle()
@@ -587,6 +702,12 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
         val now = finger ?: return
         // The system took it back: it was a palm
         if (e.flags and MotionEvent.FLAG_CANCELED != 0) return dropFingers()
+        stopHold()
+        carry?.let {
+            carryTo(it, e.getX(i), e.getY(i))
+            finger = null
+            return putDown(it)
+        }
         if (!last) {
             if (now.moving == Moving.NOT_YET) dropFingers() else measure(e, now, without = i)
             return
@@ -626,6 +747,7 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
         private const val DESK = 0xFFE6E6E6.toInt()
         private const val COMMENT_FILL = 0xFFFFEB3B.toInt()
         private const val COMMENT_DP = 26f
+        private const val CARRIED_SIZE = 1.5f
         private const val MAX_ZOOM = 6f
         private const val MAX_PICTURE = 16_000_000f // pixels
         internal const val MAX_PRESSURE = 4096f

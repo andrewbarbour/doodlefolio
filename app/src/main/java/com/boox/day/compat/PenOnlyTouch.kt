@@ -59,7 +59,7 @@ object PenOnlyTouch {
     /** The open document's page, on the screen: two fingers move and zoom it, one does nothing (Dec 2026). */
     @Volatile var documentPage: android.graphics.RectF? = null
 
-    /** The open document's Back button, on the screen: a finger may press it too (Dec 2026). */
+    /** The open document's Home and Documents buttons, on the screen: a finger may press them too (Dec 2026). */
     @Volatile var documentExit: android.graphics.RectF? = null
 
     /** The app's own keyboard, on the screen: fingers type on it, as on the system's (28 Dec 2026). */

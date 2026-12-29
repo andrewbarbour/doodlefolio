@@ -664,7 +664,7 @@ private fun ExportCard(session: ReviewSession, onClose: () -> Unit) {
             fontSize = EInkTheme.Typography.bodyLarge, color = EInkTheme.Colors.primary
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (email != null) ExportButton(painterResource(R.drawable.ic_google_drive), "Google Drive", !working, tinted = false) {
+            if (email != null) ExportButton(painterResource(R.drawable.ic_google_drive), "Google Drive", !working) {
                 export {
                     val copy = ReviewShare.make(context, session.store, session.document, ReviewShare.UPLOADS)
                     ReviewShare.sendToDrive(context, copy, email)
@@ -690,7 +690,7 @@ private fun ExportCard(session: ReviewSession, onClose: () -> Unit) {
 
 /** One place for the copy to go: its icon and name. They share the card's width. */
 @Composable
-private fun RowScope.ExportButton(icon: Painter, text: String, enabled: Boolean, tinted: Boolean = true, onClick: () -> Unit) {
+private fun RowScope.ExportButton(icon: Painter, text: String, enabled: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(EInkTheme.ModernDialog.PrimaryButton.cornerRadius)
     val color = if (enabled) EInkTheme.Colors.primary else EInkTheme.Button.disabledTextColor
     Row(
@@ -702,7 +702,7 @@ private fun RowScope.ExportButton(icon: Painter, text: String, enabled: Boolean,
             .noRippleClickable(enabled = enabled, onClick = onClick),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = if (tinted) color else Color.Unspecified, modifier = Modifier.size(26.dp))
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(26.dp))
         Text(text, fontWeight = FontWeight.Bold, fontSize = EInkTheme.Button.fontSize, color = color, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
     }
 }

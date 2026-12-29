@@ -69,6 +69,7 @@ import com.boox.day.data.db.RecurringTaskTemplate
 import com.boox.day.data.db.Task
 import com.boox.day.data.db.TaskDueDates
 import com.boox.day.ui.components.DisabledReason
+import com.boox.day.ui.components.EinkPrimaryButton
 import com.boox.day.ui.components.EinkSecondaryButton
 import com.boox.day.ui.dialogs.ActionButton
 import com.boox.day.ui.noRippleClickable
@@ -292,9 +293,9 @@ fun TaskCardContent(
                 }
                 Spacer(Modifier.height(EInkTheme.ModernDialog.contentSpacing))
                 Row(Modifier.fillMaxWidth()) {
-                    EinkSecondaryButton(text = "Close", onClick = actions.onDismiss, modifier = Modifier.weight(0.4f))
-                    Spacer(Modifier.weight(0.2f))
                     EinkSecondaryButton(text = "Delete", onClick = actions.onDelete, modifier = Modifier.weight(0.4f))
+                    Spacer(Modifier.weight(0.2f))
+                    EinkPrimaryButton(text = "Close", onClick = actions.onDismiss, modifier = Modifier.weight(0.4f))
                 }
             }
             TaskCardScreen.Due -> DueScreen(task, subtitle, today, go, actions)
@@ -728,7 +729,7 @@ private fun SubtitleLine(subtitle: String, action: (@Composable () -> Unit)?) {
     }
 }
 
-/** A smaller button: [filled] for a screen's main action, or outlined like Close and Delete (the date line's Move). */
+/** A smaller button: [filled] for a screen's main action, or outlined like Delete (the date line's Move). */
 @Composable
 private fun SmallActionButton(text: String, filled: Boolean = true, onClick: () -> Unit) {
     val shape = RoundedCornerShape(EInkTheme.ModernDialog.PrimaryButton.cornerRadius)

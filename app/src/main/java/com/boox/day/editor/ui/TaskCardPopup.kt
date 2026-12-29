@@ -436,7 +436,11 @@ private fun MainList(
  */
 @Composable
 private fun InlineNotes(task: Task, save: (String) -> Unit) {
-    var field by remember(task.id) { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(task.notes.orEmpty())) }
+    // The cursor starts after the text: that is where the first words written with the pen go
+    var field by remember(task.id) {
+        val notes = task.notes.orEmpty()
+        mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(notes, androidx.compose.ui.text.TextRange(notes.length)))
+    }
     var lastSaved by remember(task.id) { mutableStateOf(task.notes.orEmpty().trim()) }
     var focused by remember { mutableStateOf(false) }
     // Once the notes have had the cursor, spoken words go there; before that, at the end

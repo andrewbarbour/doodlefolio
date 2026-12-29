@@ -3,6 +3,8 @@ package com.boox.day.editor.ui
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.RectF
+import android.os.Build
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -50,6 +52,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
@@ -62,6 +66,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.PlatformTextInputInterceptor
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.platform.PlatformTextInputSession
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -89,6 +94,9 @@ import kotlinx.coroutines.flow.drop
  * one of their fields is tapped. The system keyboard stays shut meanwhile. The globe key
  * changes to the system keyboard (other languages, swipe, suggestions) until the keyboard icon on
  * the card brings this one back.
+ *
+ * The pen writes in the fields instead (Android's own handwriting, 28 Dec 2026): touching a field with
+ * it opens no keyboard.
  */
 
 /** One text field the keyboard can type into. */
@@ -118,6 +126,13 @@ internal class CardTyping {
 
     val target: TypingTarget? get() = current ?: fallback
 
+    /** The pen touched the card last, not a finger, and what it writes can become text. */
+    var penWrites = false
+        private set
+
+    /** The pen may be writing: Android's handwriting needs the field's text input session. */
+    private var penWriting by mutableStateOf(false)
+
     /** The keyboard is on screen. */
     val showing: Boolean get() = open && !useSystem && fields.isNotEmpty()
 
@@ -136,6 +151,7 @@ internal class CardTyping {
         if (current === field) {
             current = null
             open = false
+            penWriting = false
         }
     }
 
@@ -148,6 +164,17 @@ internal class CardTyping {
     fun openFor(field: TypingTarget) {
         current = field
         open = true
+        penWriting = false
+    }
+
+    /**
+     * The card was touched, by the pen ([pen]) or a finger. Android also takes writing that starts a little
+     * outside a field, so the pen counts anywhere on the card. An open keyboard stays, so the field doesn't
+     * move under the pen.
+     */
+    fun touched(pen: Boolean, context: Context) {
+        penWrites = pen && canWrite(context)
+        if (penWrites) penWriting = true
     }
 
     /** The keyboard icon on the card. */
@@ -157,6 +184,7 @@ internal class CardTyping {
         } else {
             useSystem = false
             open = true
+            penWriting = false
         }
     }
 
@@ -178,13 +206,13 @@ internal class CardTyping {
         t.enter()
     }
 
-    /** Holds the text input sessions of a card with [fields] back, unless the system keyboard was chosen. */
+    /** Holds the text input sessions of a card with [fields] back, unless the system keyboard was chosen or the pen writes. */
     val imeBlocker = object : PlatformTextInputInterceptor {
         override suspend fun interceptStartInputMethod(
             request: PlatformTextInputMethodRequest,
             nextHandler: PlatformTextInputSession
         ): Nothing {
-            snapshotFlow { !useSystem && fields.isNotEmpty() }.collectLatest { blocked ->
+            snapshotFlow { !useSystem && !penWriting && fields.isNotEmpty() }.collectLatest { blocked ->
                 if (blocked) awaitCancellation() else nextHandler.startInputMethod(request)
             }
             awaitCancellation()
@@ -203,6 +231,13 @@ internal class CardTyping {
                 systemChosen = value
                 prefs?.edit()?.putBoolean(KEY, value)?.apply()
             }
+
+        /** Android can turn pen writing in a text field into text: it is on in the tablet's settings and the system keyboard does it. */
+        var canWrite: (Context) -> Boolean = { context ->
+            Build.VERSION.SDK_INT >= 34 && runCatching {
+                context.getSystemService(InputMethodManager::class.java).isStylusHandwritingAvailable
+            }.getOrDefault(false)
+        }
 
         fun load(context: Context) {
             if (prefs != null) return
@@ -224,7 +259,7 @@ internal fun rememberCardTyping(key: Any? = Unit): CardTyping {
 }
 
 /** Lets the keyboard type into [target] while the field is on screen. Returns the field's
- * interaction source: a tap in the field opens the keyboard. */
+ * interaction source: a finger in the field opens the keyboard, the pen writes. */
 @Composable
 internal fun typingField(typing: CardTyping?, target: TypingTarget, isFallback: Boolean = false): MutableInteractionSource {
     val touches = remember { MutableInteractionSource() }
@@ -234,7 +269,7 @@ internal fun typingField(typing: CardTyping?, target: TypingTarget, isFallback: 
             onDispose { typing.remove(target) }
         }
         LaunchedEffect(typing, target) {
-            touches.interactions.collect { if (it is PressInteraction.Press) typing.openFor(target) }
+            touches.interactions.collect { if (it is PressInteraction.Press && !typing.penWrites) typing.openFor(target) }
         }
     }
     return touches
@@ -256,6 +291,7 @@ internal fun TypingPopup(
     // The main window's system keyboard. The card's own window ends above that keyboard, so it never
     // hears that the keyboard closed and would stay short.
     val screenKeyboard = keyboardHeight()
+    val context = LocalContext.current
     Popup(
         popupPositionProvider = ScreenTopLeft,
         onDismissRequest = onBack,  // the content fills the window, so this is the Back key only
@@ -270,9 +306,18 @@ internal fun TypingPopup(
                 } else systemKeyboard?.hide()
             }
         }
-        CompositionLocalProvider(LocalCardTyping provides typing) {
+        // Writing with the pen starts a text input session, and the field then asks for the system keyboard
+        val onlyWhenChosen = remember(systemKeyboard) {
+            object : SoftwareKeyboardController {
+                override fun show() { if (CardTyping.useSystem) systemKeyboard?.show() }
+                override fun hide() { systemKeyboard?.hide() }
+            }
+        }
+        CompositionLocalProvider(LocalCardTyping provides typing, LocalSoftwareKeyboardController provides onlyWhenChosen) {
             InterceptPlatformTextInput(typing.imeBlocker) {
-                Column(Modifier.measureAgainWhenChanged(screenKeyboard).fillMaxSize().padding(bottom = keyboardHeight())) {
+                Column(
+                    Modifier.noteWhoTouches(typing, context).measureAgainWhenChanged(screenKeyboard).fillMaxSize().padding(bottom = keyboardHeight())
+                ) {
                     BoxWithConstraints(
                         Modifier.weight(1f).fillMaxWidth().noRippleClickable(onClick = onClose),
                         contentAlignment = Alignment.Center,
@@ -282,6 +327,16 @@ internal fun TypingPopup(
                 }
             }
         }
+    }
+}
+
+/** Sees each touch before the fields do, and takes none. The keyboard's own touches don't count. */
+private fun Modifier.noteWhoTouches(typing: CardTyping, context: Context): Modifier = pointerInput(typing, context) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        // The window covers the screen, so a place in it is a place on the screen
+        if (PenOnlyTouch.cardKeyboard?.contains(down.position.x, down.position.y) == true) return@awaitEachGesture
+        typing.touched(down.type == PointerType.Stylus || down.type == PointerType.Eraser, context)
     }
 }
 

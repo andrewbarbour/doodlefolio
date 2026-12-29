@@ -54,6 +54,7 @@ class DockedKeyboardTest {
     private lateinit var activity: ActivityController<out ComponentActivity>
     private lateinit var scope: CoroutineScope
     private var closed = false
+    private val canWrite = CardTyping.canWrite
     private var savedTitle: String? = null
     private var savedNotes: String? = null
 
@@ -62,6 +63,7 @@ class DockedKeyboardTest {
         activity.pause().stop().destroy()
         scope.cancel()
         PenOnlyTouch.cardKeyboard = null
+        CardTyping.canWrite = canWrite
         GlobalAppSettings.update(AppSettings(version = 1))
     }
 
@@ -179,6 +181,27 @@ class DockedKeyboardTest {
         assertNotNull(PenOnlyTouch.cardKeyboard)
         letters("bring the xray")
         picture("notes")
+    }
+
+    @Test
+    fun thePenWritesInTheNotesWithoutTheKeyboard() {
+        CardTyping.canWrite = { true }
+        showCard()
+        val notes = window.height / 2f + 110f
+        touch(400f, notes, tool = MotionEvent.TOOL_TYPE_STYLUS)
+        assertNull("The pen writes", PenOnlyTouch.cardKeyboard)
+        touch(400f, notes)
+        assertNotNull("A finger types", PenOnlyTouch.cardKeyboard)
+        touch(400f, 300f, tool = MotionEvent.TOOL_TYPE_STYLUS)
+        assertNotNull("An open keyboard stays", PenOnlyTouch.cardKeyboard)
+    }
+
+    @Test
+    fun thePenOpensTheKeyboardWhereAndroidCantReadHandwriting() {
+        CardTyping.canWrite = { false }
+        showCard()
+        touch(400f, window.height / 2f + 110f, tool = MotionEvent.TOOL_TYPE_STYLUS)
+        assertNotNull(PenOnlyTouch.cardKeyboard)
     }
 
     @Test

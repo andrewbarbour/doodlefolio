@@ -212,6 +212,9 @@ data class AppSettings(
     /** Finger touches ignored everywhere once the pen is used (Dec 2026, compat/PenOnlyTouch; LCD tablets). Off by default. */
     val penOnlyTouch: Boolean = false,
 
+    /** The app's own keyboard opens in the cards that have it (editor/ui/CardKeyboard); off, the tablet's keyboard does. */
+    val appKeyboard: Boolean = true,
+
     // What the sleep screen shows
     val sleepScreenContent: com.boox.day.sleepscreen.SleepScreenContent = com.boox.day.sleepscreen.SleepScreenContent(),
 

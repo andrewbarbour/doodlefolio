@@ -356,6 +356,9 @@ fun PreferencesDialog(
                         // Ignore finger touches: a resting hand can't press buttons or close popups (Dec 2026)
                         com.boox.day.ui.components.PenOnlySetting()
 
+                        // The app's own keyboard, or the tablet's (Dec 2026)
+                        com.boox.day.ui.components.AppKeyboardSetting()
+
                         // Tasks kept in step with Google Tasks (Oct 2026, tasksync/; builds with task sync only)
                         com.boox.day.ui.components.TaskSyncSetting(
                             Modifier.bringIntoViewRequester(taskSyncInView)

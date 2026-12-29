@@ -302,6 +302,27 @@ class DockedKeyboardTest {
     }
 
     @Test
+    fun turnedOffTheAppsKeyboardStaysShut() {
+        GlobalAppSettings.update(AppSettings(version = 1, appKeyboard = false))
+        showCard(isNew = true, title = null)
+        assertTrue(CardTyping.useSystem)
+        assertNull("Not with the card", PenOnlyTouch.cardKeyboard)
+        touch(400f, window.height / 2f + 110f)  // in the notes
+        assertNull("Nor with a tap in a field", PenOnlyTouch.cardKeyboard)
+        GlobalAppSettings.update(AppSettings(version = 1))
+        assertFalse("Turned on again", CardTyping.useSystem)
+    }
+
+    @Test
+    fun turningItOnUndoesTheGlobeKey() {
+        showCard(isNew = true, title = null)
+        key(4, 2f)
+        assertTrue(CardTyping.useSystem)
+        CardTyping.bringBack(activity.get())
+        assertFalse(CardTyping.useSystem)
+    }
+
+    @Test
     fun voiceTranscript() {
         show { VoiceTextResultDialog("Call Ana about the lease", onAction = {}, onDismiss = { closed = true }) }
         assertNull(PenOnlyTouch.cardKeyboard)

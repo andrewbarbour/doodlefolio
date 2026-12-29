@@ -39,11 +39,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -79,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.boox.day.compat.PenOnlyTouch
+import com.boox.day.data.datastore.GlobalAppSettings
 import com.boox.day.ui.ScreenTopLeft
 import com.boox.day.ui.components.keyboardHeight
 import com.boox.day.ui.noRippleClickable
@@ -87,13 +90,14 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 
 /*
  * The app's own keyboard (15 Dec 2026; full width at the bottom of the screen since 28 Dec 2026). It
  * types at the cursor in the task card, the voice transcript and the document cards, and opens when
  * one of their fields is tapped. The system keyboard stays shut meanwhile. The globe key
  * changes to the system keyboard (other languages, swipe, suggestions) until the keyboard icon on
- * the card brings this one back.
+ * the card brings this one back. The preference "DoodleFolio keyboard" turns this one off altogether.
  *
  * The pen writes in the fields instead (Android's own handwriting, 28 Dec 2026): touching a field with
  * it opens no keyboard.
@@ -136,6 +140,9 @@ internal class CardTyping {
     /** The keyboard is on screen. */
     val showing: Boolean get() = open && !useSystem && fields.isNotEmpty()
 
+    /** The tablet's keyboard is on screen. */
+    var systemShowing by mutableStateOf(false)
+
     /** The keys go to the [fallback] field. */
     val inFallback: Boolean get() = target != null && target === fallback
 
@@ -177,7 +184,7 @@ internal class CardTyping {
         if (penWrites) penWriting = true
     }
 
-    /** The keyboard icon on the card. */
+    /** The keyboard icon on the card, while the app's keyboard is turned on. */
     fun toggle() {
         if (showing) {
             open = false
@@ -224,9 +231,9 @@ internal class CardTyping {
         private var prefs: SharedPreferences? = null
         private var systemChosen by mutableStateOf(false)
 
-        /** The system keyboard was chosen with the globe key. Kept when the app restarts. */
+        /** The system keyboard types: the app's is turned off, or the globe key chose it (kept when the app restarts). */
         var useSystem: Boolean
-            get() = systemChosen
+            get() = systemChosen || !GlobalAppSettings.current.appKeyboard
             private set(value) {
                 systemChosen = value
                 prefs?.edit()?.putBoolean(KEY, value)?.apply()
@@ -237,6 +244,12 @@ internal class CardTyping {
             Build.VERSION.SDK_INT >= 34 && runCatching {
                 context.getSystemService(InputMethodManager::class.java).isStylusHandwritingAvailable
             }.getOrDefault(false)
+        }
+
+        /** The app's keyboard was turned on: an earlier globe key no longer counts. */
+        fun bringBack(context: Context) {
+            load(context)
+            useSystem = false
         }
 
         fun load(context: Context) {
@@ -292,6 +305,7 @@ internal fun TypingPopup(
     // hears that the keyboard closed and would stay short.
     val screenKeyboard = keyboardHeight()
     val context = LocalContext.current
+    SideEffect { typing.systemShowing = screenKeyboard > 0.dp }
     Popup(
         popupPositionProvider = ScreenTopLeft,
         onDismissRequest = onBack,  // the content fills the window, so this is the Back key only
@@ -382,16 +396,32 @@ internal fun startsSentence(value: TextFieldValue): Boolean {
     return words.length < before.length && words.last() in ".!?"
 }
 
-/** The icon that opens and closes the keyboard (beside the Notes date button). */
+/** The icon that opens and closes the keyboard (beside the Notes date button): the tablet's, when the app's is turned off. */
 @Composable
 internal fun KeyboardToggle(typing: CardTyping) {
+    val own = GlobalAppSettings.current.appKeyboard
+    val showing = if (own) typing.showing else typing.systemShowing
+    val systemKeyboard = LocalSoftwareKeyboardController.current
+    val scope = rememberCoroutineScope()
     Box(
-        Modifier.size(EInkTheme.Global.touchTarget).noRippleClickable { typing.toggle() },
+        Modifier.size(EInkTheme.Global.touchTarget).noRippleClickable {
+            when {
+                own -> typing.toggle()
+                showing -> systemKeyboard?.hide()
+                else -> {
+                    typing.target?.focus?.invoke()
+                    scope.launch {
+                        delay(100)  // after the field's input session has started
+                        systemKeyboard?.show()
+                    }
+                }
+            }
+        },
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            if (typing.showing) Icons.Default.KeyboardHide else Icons.Default.Keyboard,
-            contentDescription = if (typing.showing) "Hide keyboard" else "Show keyboard",
+            if (showing) Icons.Default.KeyboardHide else Icons.Default.Keyboard,
+            contentDescription = if (showing) "Hide keyboard" else "Show keyboard",
             tint = EInkTheme.Colors.primary, modifier = Modifier.size(28.dp)
         )
     }

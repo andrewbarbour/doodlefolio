@@ -110,6 +110,7 @@ abstract class TaskCardRenderBase(private val device: String) {
         render("09-repeat-series", seriesCard, TaskCardScreen.Repeat, title, null)
         render("10-repeat-start", seriesCard, TaskCardScreen.RepeatStart, title, null)
         render("11-repeat-end", seriesCard, TaskCardScreen.RepeatEnd, title, null)
+        render("11b-repeat-confirm", seriesCard, TaskCardScreen.RepeatConfirm, title, null)
         render("12-subtasks", typedCard, TaskCardScreen.Subtasks, title, null)
         val editable = TaskCardActions(
             onEditText = {}, onConvertToText = {}, onPriorityChange = {}, onSaveDue = {}, onClearDue = {}, onShowDay = {},

@@ -12,13 +12,23 @@ import android.view.WindowManager
 import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Recomposer
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.AndroidUiFrameClock
 import com.boox.day.compat.PenOnlyTouch
 import com.boox.day.data.datastore.AppSettings
 import com.boox.day.data.datastore.GlobalAppSettings
+import com.boox.day.data.db.RecurringTaskDraft
+import com.boox.day.data.db.RecurringTaskTemplate
 import com.boox.day.data.db.Task
 import com.boox.day.documents.CommentCard
 import com.boox.day.ui.dialogs.VoiceTextResultDialog
@@ -181,6 +191,51 @@ class DockedKeyboardTest {
         assertNotNull(PenOnlyTouch.cardKeyboard)
         letters("bring the xray")
         picture("notes")
+    }
+
+    @Test
+    fun repeatDaysGoOnAndOffWithATap() {
+        var days by mutableStateOf(listOf(1))
+        var row = Rect.Zero
+        show { Box(Modifier.onGloballyPositioned { row = it.boundsInWindow() }) { WeekdayToggles(days) { days = it } } }
+        fun tap(day: Int) = touch(row.left + row.width * (day - 0.5f) / 7, row.center.y)
+        tap(3)
+        assertEquals(listOf(1, 3), days)
+        tap(1)
+        assertEquals(listOf(3), days)
+        tap(3)
+        assertEquals(emptyList<Int>(), days)
+        tap(5)
+        assertEquals(listOf(5), days)
+    }
+
+    @Test
+    fun savingARepeatFirstSaysWhatIsCopied() {
+        var saved: RecurringTaskDraft? = null
+        var screen by mutableStateOf(TaskCardScreen.Repeat)
+        var card = Rect.Zero
+        val task = Task(id = "t1", dayDate = "2026-10-15", taskPageIndex = 0, rowIndex = 0, pageId = "p1", typedText = "Water plants", priority = "A")
+        val series = RecurringTaskTemplate(title = "Water plants", recurrenceType = "DAILY", anchorDate = "2026-10-15")
+        show {
+            Box(Modifier.onGloballyPositioned { card = it.boundsInWindow() }) {
+                TaskCardContent(
+                    TaskCardData(task, series, null, emptyList(), null), "Water plants", null, 540, screen, { screen = it },
+                    TaskCardActions(
+                        onEditText = {}, onConvertToText = null, onPriorityChange = {}, onSaveDue = {}, onClearDue = {}, onShowDay = {},
+                        onReminderChange = {}, onSaveRepeat = { saved = it }, onPauseRepeat = null, onStopRepeat = {}, onBreakDown = null,
+                        onDelete = {}, onMove = {}, onDismiss = {}
+                    )
+                )
+            }
+        }
+        fun tapSave() = touch(card.right - 80f, card.bottom - 45f)
+        tapSave()
+        assertEquals(TaskCardScreen.RepeatConfirm, screen)
+        assertNull("Nothing is saved before the prompt", saved)
+        picture("repeat-confirm")
+        tapSave()
+        assertEquals("DAILY", saved?.recurrenceType)
+        assertEquals(TaskCardScreen.Main, screen)
     }
 
     @Test

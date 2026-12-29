@@ -95,7 +95,8 @@ import java.util.Locale
  */
 enum class TaskCardScreen(val title: String) {
     Main(""), Due("Due date"), Reminder("Reminder"), ReminderTime("Reminder time"),
-    Repeat("Repeat"), RepeatStart("Repeat starts"), RepeatEnd("Repeat ends"), Subtasks("Subtasks"),
+    Repeat("Repeat"), RepeatStart("Repeat starts"), RepeatEnd("Repeat ends"),
+    RepeatConfirm("Copy to every repeat?"), Subtasks("Subtasks"),
     List("Task list");
 
     /** Where Back goes; null on the main list (Back closes the card). */
@@ -103,7 +104,7 @@ enum class TaskCardScreen(val title: String) {
         get() = when (this) {
             Main -> null
             ReminderTime -> Reminder
-            RepeatStart, RepeatEnd -> Repeat
+            RepeatStart, RepeatEnd, RepeatConfirm -> Repeat
             else -> Main
         }
 }
@@ -300,6 +301,7 @@ fun TaskCardContent(
             TaskCardScreen.Reminder -> ReminderScreen(task, subtitle, defaultReminderMinuteOfDay, go, actions)
             TaskCardScreen.ReminderTime -> ReminderTimeScreen(task, subtitle, go, actions)
             TaskCardScreen.Repeat -> RepeatScreen(data, subtitle, repeatForm, { repeatForm = it }, go, actions)
+            TaskCardScreen.RepeatConfirm -> RepeatConfirmScreen(task, subtitle, repeatForm, go, actions)
             TaskCardScreen.RepeatStart -> {
                 var picked by remember { mutableStateOf<LocalDate?>(repeatForm.start) }
                 Header(screen.title, subtitle)
@@ -646,14 +648,7 @@ private fun ColumnScope.RepeatScreen(
         RepeatChoice.entries.forEach { choice ->
             ChoiceLine(repeatChoiceLabel(choice, form), form.choice == choice) { onForm(form.copy(choice = choice)) }
             if (choice == RepeatChoice.SOME_DAYS && form.choice == RepeatChoice.SOME_DAYS) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    DayOfWeek.entries.forEach { day ->
-                        val on = day.value in form.days
-                        Chip(day.getDisplayName(TextStyle.SHORT, Locale.getDefault()), on, Modifier.weight(1f), padding = 0.dp) {
-                            onForm(form.copy(days = if (on) form.days - day.value else (form.days + day.value).sorted()))
-                        }
-                    }
-                }
+                WeekdayToggles(form.days) { onForm(form.copy(days = it)) }
                 Thin()
             }
         }
@@ -674,9 +669,11 @@ private fun ColumnScope.RepeatScreen(
     }
     val reason = if (form.choice == RepeatChoice.SOME_DAYS) "Pick at least one day." else "Choose how often it repeats."
     val save = {
-        val draft = form.toDraft()
-        if (draft == null) actions.onStopRepeat?.invoke() else actions.onSaveRepeat(draft)
-        go(TaskCardScreen.Main)
+        // Stopping a series asks its own question
+        if (form.choice == RepeatChoice.OFF) {
+            actions.onStopRepeat?.invoke()
+            go(TaskCardScreen.Main)
+        } else go(TaskCardScreen.RepeatConfirm)
     }
     val pause = actions.onPauseRepeat
     if (series != null && pause != null) {
@@ -932,15 +929,53 @@ private fun ChoiceLine(text: String, selected: Boolean, trailing: String? = null
     Thin()
 }
 
+/**
+ * Asked before a repeat is saved (28 Dec 2026): what each task it creates takes from this one. Keep it in
+ * step with RecurringTaskMaterializer, which writes those tasks.
+ */
 @Composable
-private fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, padding: androidx.compose.ui.unit.Dp = 8.dp, onClick: () -> Unit) {
+private fun ColumnScope.RepeatConfirmScreen(
+    task: Task, words: String, form: RepeatForm, go: (TaskCardScreen) -> Unit, actions: TaskCardActions
+) {
+    Header(TaskCardScreen.RepeatConfirm.title, repeatChoiceLabel(form.choice, form))
+    Body {
+        Note("This task's current settings will be copied onto every task the repeat creates:")
+        InfoLine("Task", words)
+        InfoLine("Priority", task.priority.ifBlank { "None" })
+        Note("Notes, due date and reminder are not copied. If you change this task later, save the repeat again to use the changes for new tasks.")
+    }
+    Footer2({ go(TaskCardScreen.Repeat) }, "Back", {
+        form.toDraft()?.let(actions.onSaveRepeat)
+        go(TaskCardScreen.Main)
+    }, "Save Repeat")
+}
+
+/** The days of the week (1 = Monday), each one on or off: a tap changes it. */
+@Composable
+internal fun WeekdayToggles(days: List<Int>, onDays: (List<Int>) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        DayOfWeek.entries.forEach { day ->
+            val on = day.value in days
+            Chip(day.getDisplayName(TextStyle.SHORT, Locale.getDefault()), on, Modifier.weight(1f), padding = 0.dp, toggles = true) {
+                onDays(if (on) days - day.value else (days + day.value).sorted())
+            }
+        }
+    }
+}
+
+/** One of a few choices: a tap on the selected one does nothing, unless it [toggles] on and off by itself. */
+@Composable
+private fun Chip(
+    text: String, selected: Boolean, modifier: Modifier = Modifier, padding: androidx.compose.ui.unit.Dp = 8.dp,
+    toggles: Boolean = false, onClick: () -> Unit
+) {
     Box(
         modifier
             .height(EInkTheme.Global.touchTarget)
             .widthIn(min = EInkTheme.Global.touchTarget)
             .background(if (selected) EInkTheme.Colors.primary else EInkTheme.Colors.background, RoundedCornerShape(EInkTheme.Global.cornerRadius))
             .border(1.dp, EInkTheme.Colors.primary, RoundedCornerShape(EInkTheme.Global.cornerRadius))
-            .noRippleClickable { if (!selected) onClick() }
+            .noRippleClickable { if (toggles || !selected) onClick() }
             .padding(horizontal = padding),
         contentAlignment = Alignment.Center
     ) {

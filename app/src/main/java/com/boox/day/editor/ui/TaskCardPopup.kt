@@ -273,7 +273,7 @@ fun TaskCardContent(
                     ShareButton { mailScope.launch { emailTask(mailContext, task.id, words ?: "Handwritten task") } }
                 }
                 // Move sits on the date line (Dec 2026), smaller than the footer buttons
-                val move: @Composable () -> Unit = { SmallActionButton(actions.moveLabel, actions.onMove) }
+                val move: @Composable () -> Unit = { SmallActionButton(actions.moveLabel, filled = false, onClick = actions.onMove) }
                 if (saveTitle != null) {
                     EditableTitle(task.id, titleText, recognizedText, dayLine, saveTitle, isNew = data.isNew, action = share, subtitleAction = move)
                 } else {
@@ -728,17 +728,22 @@ private fun SubtitleLine(subtitle: String, action: (@Composable () -> Unit)?) {
     }
 }
 
-/** A smaller filled button (the date line's Move). */
+/** A smaller button: [filled] for a screen's main action, or outlined like Close and Delete (the date line's Move). */
 @Composable
-private fun SmallActionButton(text: String, onClick: () -> Unit) {
+private fun SmallActionButton(text: String, filled: Boolean = true, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(EInkTheme.ModernDialog.PrimaryButton.cornerRadius)
     Box(
         Modifier.heightIn(min = 40.dp).widthIn(min = 96.dp)
-            .background(EInkTheme.Colors.primary, RoundedCornerShape(EInkTheme.ModernDialog.PrimaryButton.cornerRadius))
+            .then(
+                if (filled) Modifier.background(EInkTheme.Colors.primary, shape)
+                else Modifier.background(EInkTheme.ModernDialog.background, shape)
+                    .border(EInkTheme.ModernDialog.borderWidth, EInkTheme.ModernDialog.borderColor, shape)
+            )
             .noRippleClickable { onClick() }
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, fontSize = EInkTheme.Typography.bodyMedium, fontWeight = FontWeight.Bold, color = EInkTheme.Colors.white, maxLines = 1)
+        Text(text, fontSize = EInkTheme.Typography.bodyMedium, fontWeight = FontWeight.Bold, color = if (filled) EInkTheme.Colors.white else EInkTheme.Colors.primary, maxLines = 1)
     }
 }
 

@@ -24,6 +24,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.AndroidUiFrameClock
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import com.boox.day.compat.PenOnlyTouch
 import com.boox.day.data.datastore.AppSettings
 import com.boox.day.data.datastore.GlobalAppSettings
@@ -39,6 +41,7 @@ import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -64,16 +67,27 @@ class DockedKeyboardTest {
     private lateinit var activity: ActivityController<out ComponentActivity>
     private lateinit var scope: CoroutineScope
     private var closed = false
-    private val canWrite = CardTyping.canWrite
+    private val penReady = CardTyping.penReady
+    private val readPen = CardTyping.readPen
     private var savedTitle: String? = null
     private var savedNotes: String? = null
 
+    @Before
+    fun typeFirst() {
+        CardTyping.load(org.robolectric.RuntimeEnvironment.getApplication())  // or the saved mode would replace this one
+        CardTyping.writes = false
+    }
+
     @After
     fun close() {
-        activity.pause().stop().destroy()
-        scope.cancel()
+        if (::activity.isInitialized) {
+            activity.pause().stop().destroy()
+            scope.cancel()
+        }
         PenOnlyTouch.cardKeyboard = null
-        CardTyping.canWrite = canWrite
+        CardTyping.penReady = penReady
+        CardTyping.readPen = readPen
+        CardTyping.writes = true
         GlobalAppSettings.update(AppSettings(version = 1))
     }
 
@@ -129,9 +143,33 @@ class DockedKeyboardTest {
     private fun key(row: Int, units: Float, holdMs: Long = 20) {
         val keys = PenOnlyTouch.cardKeyboard!!
         val pad = 6f
-        val rowHeight = (keys.height() - 2 * pad) / 5
-        touch(keys.left + pad + (keys.width() - 2 * pad) * units / 10, keys.top + pad + rowHeight * (row + 0.5f), holdMs)
+        val bar = PANEL_BAR_HEIGHT.value
+        val rowHeight = (keys.height() - bar - 2 * pad) / 5
+        touch(keys.left + pad + (keys.width() - 2 * pad) * units / 10, keys.top + bar + pad + rowHeight * (row + 0.5f), holdMs)
     }
+
+    /** The panel opens to write in; each time the pen has written, [reads] gives the next words. */
+    private fun writing(vararg reads: String) {
+        val left = ArrayList(reads.toList())
+        var strokes = 0
+        CardTyping.writes = true
+        CardTyping.penReady = { true }
+        // The same strokes read again give the same words
+        CardTyping.readPen = { lines, _, _, _ ->
+            if (lines.size <= strokes && left.size > 1) left.removeAt(0)
+            strokes = lines.size
+            left.first()
+        }
+    }
+
+    /** The bar; in the writing mode it is all that takes fingers. */
+    private val bar get() = PenOnlyTouch.cardKeyboard!!
+
+    private fun write(x: Float = 200f, tool: Int = MotionEvent.TOOL_TYPE_STYLUS) = touch(x, bar.bottom + 100f, tool = tool)
+
+    /** Undo, Delete, Space, Enter: 0 to 3, beside the writing area. */
+    private fun pad(button: Int, tool: Int = MotionEvent.TOOL_TYPE_STYLUS, holdMs: Long = 20) =
+        touch(window.width - 54f, bar.bottom + 6f + 70f * (button + 0.5f), holdMs, tool)
 
     private fun letters(words: String) = words.forEach { c ->
         if (c == ' ') return@forEach key(4, 5f)
@@ -239,24 +277,141 @@ class DockedKeyboardTest {
     }
 
     @Test
-    fun thePenWritesInTheNotesWithoutTheKeyboard() {
-        CardTyping.canWrite = { true }
-        showCard()
-        val notes = window.height / 2f + 110f
-        touch(400f, notes, tool = MotionEvent.TOOL_TYPE_STYLUS)
-        assertNull("The pen writes", PenOnlyTouch.cardKeyboard)
-        touch(400f, notes)
-        assertNotNull("A finger types", PenOnlyTouch.cardKeyboard)
-        touch(400f, 300f, tool = MotionEvent.TOOL_TYPE_STYLUS)
-        assertNotNull("An open keyboard stays", PenOnlyTouch.cardKeyboard)
-    }
-
-    @Test
-    fun thePenOpensTheKeyboardWhereAndroidCantReadHandwriting() {
-        CardTyping.canWrite = { false }
+    fun aPenInAFieldOpensThePanel() {
         showCard()
         touch(400f, window.height / 2f + 110f, tool = MotionEvent.TOOL_TYPE_STYLUS)
         assertNotNull(PenOnlyTouch.cardKeyboard)
+    }
+
+    @Test
+    fun writingBecomesTextAfterAPause() {
+        writing("buy", "oat milk")
+        showCard(isNew = true, title = null)
+        picture("write-empty")
+        write()
+        write(260f)
+        picture("write")
+        idle(1200)
+        picture("write-read")
+        write()
+        idle(1200)
+        pad(3)  // Enter is Done
+        assertEquals("Buy oat milk", savedTitle)
+        assertFalse(closed)
+    }
+
+    @Test
+    fun aHandOnTheWritingAreaLeavesNothing() {
+        writing("oops")
+        showCard(isNew = true, title = null)
+        write(tool = MotionEvent.TOOL_TYPE_FINGER)
+        idle(1200)
+        pad(2, tool = MotionEvent.TOOL_TYPE_FINGER, holdMs = 900)  // a resting hand on Space
+        write()
+        idle(1200)
+        pad(3)
+        assertEquals("Oops", savedTitle)
+    }
+
+    @Test
+    fun undoAndDeleteTakeWritingBack() {
+        writing("call", "Ana", "Bob")
+        showCard(isNew = true, title = null)
+        write(); pad(1)            // Delete before it is read: gone
+        idle(1200)
+        write(); idle(1200)        // Call
+        write(); idle(1200)        // Call Ana
+        pad(0)                     // Undo: Call
+        write(); idle(1200)        // Call Bob
+        pad(1)                     // Call Bo
+        pad(3)
+        assertEquals("Call Bo", savedTitle)
+    }
+
+    @Test
+    fun enterRightAfterWritingWaitsForTheWords() {
+        writing("water plants")
+        showCard(isNew = true, title = null)
+        write()
+        pad(3)
+        idle(400)
+        assertEquals("Water plants", savedTitle)
+    }
+
+    @Test
+    fun closingTheCardKeepsWhatWasJustWritten() {
+        writing("bring the x-ray")
+        showCard()
+        touch(400f, window.height / 2f + 110f, tool = MotionEvent.TOOL_TYPE_STYLUS)
+        write()  // not read yet when the card closes
+        touch(400f, 5f, tool = MotionEvent.TOOL_TYPE_STYLUS)
+        assertTrue(closed)
+        idle(1300)
+        assertEquals("Bring the x-ray", savedNotes)
+    }
+
+    @Test
+    fun theBarChangesModeAndAddsTheDate() {
+        val today = panelDate(java.time.LocalDate.now())
+        writing("x")
+        showCard()
+        touch(400f, window.height / 2f + 110f, tool = MotionEvent.TOOL_TYPE_STYLUS)
+        assertEquals("Fingers only on the bar", PANEL_BAR_HEIGHT.value, bar.height())
+        val height = window.height - bar.top
+        touch(170f, bar.centerY())
+        assertFalse("Type", CardTyping.writes)
+        assertEquals("The card does not move", height, bar.height())
+        letters("seen")
+        touch(400f, bar.top + 26f)  // the date
+        letters("ok")
+        idle(1300)
+        assertEquals("Seen\n$today - ok", savedNotes)
+        touch(60f, bar.top + 26f)
+        assertTrue("Write", CardTyping.writes)
+        touch(740f, bar.centerY())
+        assertNull("Hide", PenOnlyTouch.cardKeyboard)
+        touch(400f, window.height / 2f + 110f, tool = MotionEvent.TOOL_TYPE_STYLUS)
+        assertNotNull("The next tap opens it again", PenOnlyTouch.cardKeyboard)
+        assertFalse(closed)
+    }
+
+    @Test
+    fun withoutTheReaderThePanelSaysSo() {
+        writing("x")
+        CardTyping.penReady = { false }
+        showCard(isNew = true, title = null)
+        picture("write-no-reader")
+        write()
+        idle(1200)
+        pad(3)
+        assertNull(savedTitle)
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun landscapeWriting() {
+        writing("x")
+        showCard()
+        touch(640f, 580f, tool = MotionEvent.TOOL_TYPE_STYLUS)
+        if (PenOnlyTouch.cardKeyboard != null) write()
+        picture("write-landscape")
+    }
+
+    @Test
+    fun writtenWordsFitBetweenTheOthers() {
+        fun at(text: String, words: String): String {
+            val i = text.indexOf('|')
+            val v = writeInto(TextFieldValue(text.replace("|", ""), TextRange(i)), words)
+            return v.text.substring(0, v.selection.start) + "|" + v.text.substring(v.selection.start)
+        }
+        assertEquals("Buy milk|", at("|", "buy milk"))
+        assertEquals("Buy oat| milk", at("Buy| milk", "oat"))
+        assertEquals("Buy oat| milk", at("Buy |milk", "oat"))
+        assertEquals("Done.|", at("Done|", "."))
+        assertEquals("Done. Next|", at("Done.|", "next"))
+        assertEquals("One\nTwo|", at("One\n|", "two"))
+        assertEquals("(see| page)", at("(|page)", "see"))
+        assertEquals("Hello|, Ana", at("|, Ana", "hello"))
     }
 
     @Test

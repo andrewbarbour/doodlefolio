@@ -476,15 +476,17 @@ private fun InlineNotes(task: Task, save: (String) -> Unit) {
             read = { field },
             edit = { op -> field = fitTyped(op(field), NOTES_MAX, singleLine = false) },
             focus = { if (!focused) runCatching { focus.requestFocus() } },
-            enter = { field = fitTyped(typeInto(field, "\n"), NOTES_MAX, singleLine = false) }
+            enter = { field = fitTyped(typeInto(field, "\n"), NOTES_MAX, singleLine = false) },
+            stamp = { value, day -> stampNotes(value, focused = true, day) }
         )
     }
     val touches = typingField(typing, target, isFallback = true)
 
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Notes", fontSize = EInkTheme.Typography.bodyLarge, color = EInkTheme.Colors.primary, modifier = Modifier.weight(1f))
-        // Opens and closes the app's keyboard, at the bottom of the screen
+        // Opens and closes the panel at the bottom of the screen, which has the microphone and the date too
         if (typing != null) KeyboardToggle(typing)
+        if (typing != null && !CardTyping.useSystem) return@Row
         // Microphone (Dec 2026): the app's voice-to-text; the words go where the cursor was
         Box(
             Modifier.size(EInkTheme.Global.touchTarget).noRippleClickable { listening = true },
@@ -509,11 +511,13 @@ private fun InlineNotes(task: Task, save: (String) -> Unit) {
             )
         }
     }
+    val textStyle = androidx.compose.ui.text.TextStyle(fontSize = EInkTheme.Typography.bodyLarge)
     OutlinedTextField(
         value = field,
         onValueChange = { field = it.copy(text = it.text.take(NOTES_MAX)) },
         // Shorter while the card keyboard is open, so the Notes line and its buttons stay in view
         modifier = Modifier.fillMaxWidth().heightIn(min = if (typing?.showing == true) 72.dp else 120.dp)
+            .cursorInView(field, textStyle, on = focused && typing?.showing == true)
             .focusRequester(focus).onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) hadCursor = true
@@ -521,7 +525,7 @@ private fun InlineNotes(task: Task, save: (String) -> Unit) {
             },
         interactionSource = touches,
         placeholder = { Text("Details, links, anything to remember", color = EInkTheme.TextField.hintColor) },
-        textStyle = androidx.compose.ui.text.TextStyle(fontSize = EInkTheme.Typography.bodyLarge),
+        textStyle = textStyle,
         colors = TextFieldDefaults.outlinedTextFieldColors(
             textColor = EInkTheme.TextField.textColor,
             backgroundColor = EInkTheme.ModernDialog.background,
@@ -1244,7 +1248,7 @@ private fun formatMinuteOfDay(minuteOfDay: Int): String =
 internal fun stampNotes(
     value: androidx.compose.ui.text.input.TextFieldValue, focused: Boolean, day: LocalDate
 ): androidx.compose.ui.text.input.TextFieldValue {
-    val stamp = day.format(DateTimeFormatter.ofPattern("yyyy.MM.dd")) + " - "
+    val stamp = panelDate(day) + " - "
     val old = value.text
     val (start, end) = if (focused) {
         value.selection.min.coerceIn(0, old.length) to value.selection.max.coerceIn(0, old.length)

@@ -25,8 +25,8 @@ fun AppKeyboardSetting() {
 
     SettingCard(
         title = "DoodleFolio keyboard",
-        description = "Type with the app's own on-screen keyboard in tasks, voice notes and document " +
-            "comments. When it's off, the tablet's keyboard opens there instead."
+        description = "Write or type in a panel at the bottom of the screen in tasks, voice notes and " +
+            "document comments. When it's off, the tablet's keyboard opens there instead."
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

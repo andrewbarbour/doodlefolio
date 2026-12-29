@@ -3,8 +3,7 @@ package com.boox.day.editor.ui
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.RectF
-import android.os.Build
-import android.view.inputmethod.InputMethodManager
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -25,6 +24,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
 import androidx.compose.material.Text
@@ -50,40 +51,51 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.PlatformTextInputInterceptor
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.platform.PlatformTextInputSession
 import androidx.compose.ui.platform.SoftwareKeyboardController
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.boox.day.compat.PenOnlyTouch
 import com.boox.day.data.datastore.GlobalAppSettings
+import com.boox.day.ocr.PenPoint
+import com.boox.day.ocr.PenReader
 import com.boox.day.ui.ScreenTopLeft
 import com.boox.day.ui.components.keyboardHeight
+import com.boox.day.ui.dialogs.VoiceInputDialog
 import com.boox.day.ui.noRippleClickable
 import com.boox.day.ui.theme.EInkTheme
 import kotlinx.coroutines.awaitCancellation
@@ -91,6 +103,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 /*
  * The app's own keyboard (15 Dec 2026; full width at the bottom of the screen since 28 Dec 2026). It
@@ -99,8 +112,9 @@ import kotlinx.coroutines.launch
  * changes to the system keyboard (other languages, swipe, suggestions) until the keyboard icon on
  * the card brings this one back. The preference "DoodleFolio keyboard" turns this one off altogether.
  *
- * The pen writes in the fields instead (Android's own handwriting, 28 Dec 2026): touching a field with
- * it opens no keyboard.
+ * Since 29 Dec 2026 it is one half of a panel: the bar on top changes between these keys and an area to
+ * write in with the pen (PenPanel.kt), and has Speak and today's date. The pen in a field only places the
+ * cursor. Android's own handwriting in the field, with its toolbar, is left to the system keyboard.
  */
 
 /** One text field the keyboard can type into. */
@@ -112,7 +126,9 @@ internal class TypingTarget(
     /** Give the field the cursor, if it doesn't have it. */
     val focus: () -> Unit,
     /** The Enter key: a new line in the notes, Done in the title. */
-    val enter: () -> Unit
+    val enter: () -> Unit,
+    /** Today's date from the panel: beside the words at the cursor, unless the field has its own way. */
+    val stamp: (TextFieldValue, LocalDate) -> TextFieldValue = { value, day -> dictateInto(value, panelDate(day), atCursor = true) }
 )
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -130,14 +146,17 @@ internal class CardTyping {
 
     val target: TypingTarget? get() = current ?: fallback
 
-    /** The pen touched the card last, not a finger, and what it writes can become text. */
-    var penWrites = false
-        private set
+    /** What the pen has written in the panel. */
+    val pen = PenWriting(this)
 
-    /** The pen may be writing: Android's handwriting needs the field's text input session. */
-    private var penWriting by mutableStateOf(false)
+    /** The voice recorder is open; its words go to the cursor. */
+    var listening by mutableStateOf(false)
 
-    /** The keyboard is on screen. */
+    /** What Undo in the panel takes back: the field, and its value before and after. */
+    private class Change(val field: TypingTarget, val before: TextFieldValue, val after: String)
+    private val changes = ArrayList<Change>()
+
+    /** The panel (keys or writing area) is on screen. */
     val showing: Boolean get() = open && !useSystem && fields.isNotEmpty()
 
     /** The tablet's keyboard is on screen. */
@@ -158,7 +177,6 @@ internal class CardTyping {
         if (current === field) {
             current = null
             open = false
-            penWriting = false
         }
     }
 
@@ -171,27 +189,42 @@ internal class CardTyping {
     fun openFor(field: TypingTarget) {
         current = field
         open = true
-        penWriting = false
     }
 
-    /**
-     * The card was touched, by the pen ([pen]) or a finger. Android also takes writing that starts a little
-     * outside a field, so the pen counts anywhere on the card. An open keyboard stays, so the field doesn't
-     * move under the pen.
-     */
-    fun touched(pen: Boolean, context: Context) {
-        penWrites = pen && canWrite(context)
-        if (penWrites) penWriting = true
+    /** Write or Type, in the panel's bar. */
+    fun changeMode(write: Boolean) = pen.finish { writes = write }
+
+    fun hide() = pen.finish { open = false }
+
+    fun speak() = pen.finish { listening = true }
+
+    fun stampToday() = pen.finish {
+        target?.let { t -> type { t.stamp(it, LocalDate.now()) } }
+    }
+
+    /** Delete beside the writing area: the writing that isn't text yet, or else the character before the cursor. */
+    fun deleteWritten() {
+        if (!pen.clear()) type(::deleteBack)
+    }
+
+    /** Undo beside the writing area: the last pen stroke, or else the last change made from the panel. */
+    fun undo() {
+        if (pen.undo()) return
+        val last = changes.lastOrNull() ?: return
+        changes.removeAt(changes.lastIndex)
+        // Changed some other way since: there is nothing to go back to
+        if (last.field !in fields || last.field.read().text != last.after) return changes.clear()
+        last.field.focus()
+        last.field.edit { last.before }
     }
 
     /** The keyboard icon on the card, while the app's keyboard is turned on. */
     fun toggle() {
         if (showing) {
-            open = false
+            hide()
         } else {
             useSystem = false
             open = true
-            penWriting = false
         }
     }
 
@@ -201,25 +234,31 @@ internal class CardTyping {
         useSystem = true
     }
 
-    fun type(op: (TextFieldValue) -> TextFieldValue) {
-        val t = target ?: return
-        t.focus()
-        t.edit(op)
+    fun type(op: (TextFieldValue) -> TextFieldValue) = typeIn(target, op)
+
+    fun typeIn(field: TypingTarget?, op: (TextFieldValue) -> TextFieldValue) = change(field) { it.edit(op) }
+
+    fun enter() = change(target) { it.enter() }
+
+    private fun change(field: TypingTarget?, how: (TypingTarget) -> Unit) {
+        val t = field?.takeIf { it in fields } ?: return
+        // The cursor may have moved on to another field while the writing was read
+        if (t === target) t.focus()
+        val before = t.read()
+        how(t)
+        val after = t.read().text
+        if (after == before.text) return
+        changes += Change(t, before, after)
+        if (changes.size > 100) changes.removeAt(0)
     }
 
-    fun enter() {
-        val t = target ?: return
-        t.focus()
-        t.enter()
-    }
-
-    /** Holds the text input sessions of a card with [fields] back, unless the system keyboard was chosen or the pen writes. */
+    /** Holds the text input sessions of a card with [fields] back, unless the system keyboard was chosen. */
     val imeBlocker = object : PlatformTextInputInterceptor {
         override suspend fun interceptStartInputMethod(
             request: PlatformTextInputMethodRequest,
             nextHandler: PlatformTextInputSession
         ): Nothing {
-            snapshotFlow { !useSystem && !penWriting && fields.isNotEmpty() }.collectLatest { blocked ->
+            snapshotFlow { !useSystem && fields.isNotEmpty() }.collectLatest { blocked ->
                 if (blocked) awaitCancellation() else nextHandler.startInputMethod(request)
             }
             awaitCancellation()
@@ -228,6 +267,7 @@ internal class CardTyping {
 
     companion object {
         private const val KEY = "use_system_keyboard"
+        private const val WRITES_KEY = "panel_writes"
         private var prefs: SharedPreferences? = null
         private var systemChosen by mutableStateOf(false)
 
@@ -239,12 +279,19 @@ internal class CardTyping {
                 prefs?.edit()?.putBoolean(KEY, value)?.apply()
             }
 
-        /** Android can turn pen writing in a text field into text: it is on in the tablet's settings and the system keyboard does it. */
-        var canWrite: (Context) -> Boolean = { context ->
-            Build.VERSION.SDK_INT >= 34 && runCatching {
-                context.getSystemService(InputMethodManager::class.java).isStylusHandwritingAvailable
-            }.getOrDefault(false)
-        }
+        private var writesNow by mutableStateOf(true)
+
+        /** The panel shows the writing area, not the keys (kept when the app restarts). */
+        var writes: Boolean
+            get() = writesNow
+            set(value) {
+                writesNow = value
+                prefs?.edit()?.putBoolean(WRITES_KEY, value)?.apply()
+            }
+
+        // How the panel reads the pen; tests put their own here
+        var penReady: () -> Boolean = { PenReader.ready }
+        var readPen: suspend (List<List<PenPoint>>, Float, Float, String) -> String = PenReader::read
 
         /** The app's keyboard was turned on: an earlier globe key no longer counts. */
         fun bringBack(context: Context) {
@@ -255,7 +302,10 @@ internal class CardTyping {
         fun load(context: Context) {
             if (prefs != null) return
             prefs = context.applicationContext.getSharedPreferences("card_keyboard", Context.MODE_PRIVATE)
-                .also { systemChosen = it.getBoolean(KEY, false) }
+                .also {
+                    systemChosen = it.getBoolean(KEY, false)
+                    writesNow = it.getBoolean(WRITES_KEY, true)
+                }
         }
     }
 }
@@ -272,7 +322,7 @@ internal fun rememberCardTyping(key: Any? = Unit): CardTyping {
 }
 
 /** Lets the keyboard type into [target] while the field is on screen. Returns the field's
- * interaction source: a finger in the field opens the keyboard, the pen writes. */
+ * interaction source: a tap in the field opens the panel. */
 @Composable
 internal fun typingField(typing: CardTyping?, target: TypingTarget, isFallback: Boolean = false): MutableInteractionSource {
     val touches = remember { MutableInteractionSource() }
@@ -282,7 +332,7 @@ internal fun typingField(typing: CardTyping?, target: TypingTarget, isFallback: 
             onDispose { typing.remove(target) }
         }
         LaunchedEffect(typing, target) {
-            touches.interactions.collect { if (it is PressInteraction.Press && !typing.penWrites) typing.openFor(target) }
+            touches.interactions.collect { if (it is PressInteraction.Press) typing.openFor(target) }
         }
     }
     return touches
@@ -304,11 +354,11 @@ internal fun TypingPopup(
     // The main window's system keyboard. The card's own window ends above that keyboard, so it never
     // hears that the keyboard closed and would stay short.
     val screenKeyboard = keyboardHeight()
-    val context = LocalContext.current
+    LaunchedEffect(typing) { typing.pen.readAsWritten() }
     SideEffect { typing.systemShowing = screenKeyboard > 0.dp }
     Popup(
         popupPositionProvider = ScreenTopLeft,
-        onDismissRequest = onBack,  // the content fills the window, so this is the Back key only
+        onDismissRequest = { typing.pen.finishNow(); onBack() },  // the content fills the window, so this is the Back key only
         properties = PopupProperties(focusable = true, dismissOnBackPress = true)
     ) {
         val systemKeyboard = LocalSoftwareKeyboardController.current
@@ -320,38 +370,74 @@ internal fun TypingPopup(
                 } else systemKeyboard?.hide()
             }
         }
-        // Writing with the pen starts a text input session, and the field then asks for the system keyboard
+        // A field that gets the cursor asks for the system keyboard
         val onlyWhenChosen = remember(systemKeyboard) {
             object : SoftwareKeyboardController {
                 override fun show() { if (CardTyping.useSystem) systemKeyboard?.show() }
                 override fun hide() { systemKeyboard?.hide() }
             }
         }
-        CompositionLocalProvider(LocalCardTyping provides typing, LocalSoftwareKeyboardController provides onlyWhenChosen) {
+        // With the panel, moving the pen in a field must not start Android's own handwriting there
+        val touching = LocalViewConfiguration.current
+        val noFieldWriting = remember(touching) {
+            object : ViewConfiguration by touching {
+                override val handwritingSlop get() = Float.MAX_VALUE
+            }
+        }
+        if (typing.listening) VoiceInputDialog(
+            onTextReceived = { words ->
+                typing.listening = false
+                typing.type { dictateInto(it, words, atCursor = true) }
+            },
+            onDismiss = { typing.listening = false }
+        )
+        CompositionLocalProvider(
+            LocalCardTyping provides typing, LocalSoftwareKeyboardController provides onlyWhenChosen,
+            LocalViewConfiguration provides if (CardTyping.useSystem) touching else noFieldWriting
+        ) {
             InterceptPlatformTextInput(typing.imeBlocker) {
                 Column(
-                    Modifier.noteWhoTouches(typing, context).measureAgainWhenChanged(screenKeyboard).fillMaxSize().padding(bottom = keyboardHeight())
+                    Modifier.measureAgainWhenChanged(screenKeyboard).fillMaxSize().padding(bottom = keyboardHeight())
                 ) {
                     BoxWithConstraints(
-                        Modifier.weight(1f).fillMaxWidth().noRippleClickable(onClick = onClose),
+                        Modifier.weight(1f).fillMaxWidth().finishWritingOnTouch(typing).noRippleClickable(onClick = onClose),
                         contentAlignment = Alignment.Center,
                         content = content
                     )
-                    if (typing.showing) DockedKeyboard(typing)
+                    if (typing.showing) DockedPanel(typing)
                 }
             }
         }
     }
 }
 
-/** Sees each touch before the fields do, and takes none. The keyboard's own touches don't count. */
-private fun Modifier.noteWhoTouches(typing: CardTyping, context: Context): Modifier = pointerInput(typing, context) {
+/** The card was touched: what the pen wrote goes in first, before a button closes the card or the cursor moves. Takes no touches. */
+private fun Modifier.finishWritingOnTouch(typing: CardTyping): Modifier = pointerInput(typing) {
     awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        // The window covers the screen, so a place in it is a place on the screen
-        if (PenOnlyTouch.cardKeyboard?.contains(down.position.x, down.position.y) == true) return@awaitEachGesture
-        typing.touched(down.type == PointerType.Stylus || down.type == PointerType.Eraser, context)
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        typing.pen.finishNow()
     }
+}
+
+/**
+ * Scrolls the card so that the line with the cursor stays in view, in a field that grows with its text.
+ * A field does this by itself only for what the system keyboard types. [on] while the panel is open.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun Modifier.cursorInView(value: TextFieldValue, style: TextStyle, on: Boolean): Modifier {
+    val measurer = rememberTextMeasurer()
+    val view = remember { BringIntoViewRequester() }
+    var width by remember { mutableStateOf(0) }
+    val inside = with(LocalDensity.current) { 16.dp.toPx() }  // between an outlined field's border and its text
+    LaunchedEffect(value.text, value.selection, on, width) {
+        if (!on || width <= 2 * inside) return@LaunchedEffect
+        withFrameNanos { }  // the field has its new height
+        val lines = measurer.measure(value.text, style, constraints = Constraints(maxWidth = (width - 2 * inside).toInt()))
+        val cursor = lines.getCursorRect(value.selection.end.coerceIn(0, value.text.length))
+        view.bringIntoView(Rect(0f, cursor.top, width.toFloat(), cursor.bottom + 2 * inside))
+    }
+    return this.onSizeChanged { width = it.width }.bringIntoViewRequester(view)
 }
 
 /** Lays the content out again, and with it the popup's window, each time [height] changes. */
@@ -396,7 +482,7 @@ internal fun startsSentence(value: TextFieldValue): Boolean {
     return words.length < before.length && words.last() in ".!?"
 }
 
-/** The icon that opens and closes the keyboard (beside the Notes date button): the tablet's, when the app's is turned off. */
+/** The icon that opens and closes the panel (beside the Notes date button): the tablet's, when the app's is turned off. */
 @Composable
 internal fun KeyboardToggle(typing: CardTyping) {
     val own = GlobalAppSettings.current.appKeyboard
@@ -436,6 +522,36 @@ private const val REPEAT_EVERY_MS = 60L
 internal val LETTER_ROWS = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
 internal val SYMBOL_ROWS = listOf("@#$%&*()-_", "!?\":;/\\+=", "<>[]{}~€")
 
+/** The height of one key: taller where the screen has the room (portrait). */
+@Composable
+private fun keyHeight(): Dp = if (LocalConfiguration.current.screenHeightDp >= 900) 56.dp else 46.dp
+
+/** The panel at the bottom of the screen: the bar, and under it the keys or the writing area, which are equally tall. */
+@Composable
+internal fun DockedPanel(typing: CardTyping) {
+    // In Pen only, fingers type on the keys as they do on the system keyboard. While writing they may only
+    // use the bar: a hand rests on the rest
+    val view = LocalView.current
+    var panel by remember { mutableStateOf<RectF?>(null) }
+    var bar by remember { mutableStateOf<RectF?>(null) }
+    fun onScreen(b: Rect): RectF {
+        val window = IntArray(2).also(view::getLocationOnScreen)
+        return RectF(b.left + window[0], b.top + window[1], b.right + window[0], b.bottom + window[1])
+    }
+    val fingers = if (CardTyping.writes) bar else panel
+    SideEffect { PenOnlyTouch.cardKeyboard = fingers }
+    DisposableEffect(Unit) { onDispose { PenOnlyTouch.cardKeyboard = null } }
+    Column(
+        Modifier.fillMaxWidth()
+            .onGloballyPositioned { panel = onScreen(it.boundsInWindow()) }
+            .background(EInkTheme.Colors.primary)  // black, so the white keys stand out
+            .navigationBarsPadding()
+    ) {
+        PanelBar(typing, Modifier.onGloballyPositioned { bar = onScreen(it.boundsInWindow()) })
+        if (CardTyping.writes) WritingArea(typing, keyHeight() * 5) else DockedKeyboard(typing)
+    }
+}
+
 /**
  * The layout of a tablet's own keyboard: digits on top, the A row half a key in, Shift and Backspace
  * at the ends of the Z row, and a symbols page behind ?123. The digits, Backspace and the bottom row
@@ -468,58 +584,44 @@ internal fun DockedKeyboard(typing: CardTyping) {
         }
     }
 
-    // Fingers type here even in Pen only, as they do on the system keyboard
-    val view = LocalView.current
-    DisposableEffect(Unit) { onDispose { PenOnlyTouch.cardKeyboard = null } }
-    Column(
-        Modifier.fillMaxWidth()
-            .onGloballyPositioned { at ->
-                val window = IntArray(2).also(view::getLocationOnScreen)
-                val b = at.boundsInWindow()
-                PenOnlyTouch.cardKeyboard = RectF(b.left + window[0], b.top + window[1], b.right + window[0], b.bottom + window[1])
-            }
-            .background(EInkTheme.Colors.primary)  // black, so the white keys stand out
-            .navigationBarsPadding()
-    ) {
-        Column(Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
-            KeyRow { "1234567890".forEach { c -> TextKey(c.toString()) { type(c.toString()) } } }
-            KeyRow { keys(rows[0], 1f) }
-            KeyRow {
-                Spacer(Modifier.weight(0.5f))
-                keys(rows[1], 1f)
-                Spacer(Modifier.weight(0.5f))
-            }
-            KeyRow {
-                if (!symbols) {
-                    IconKey(Icons.Default.KeyboardCapslock, if (locked) "Capitals locked" else "Shift", weight = 1.5f, selected = upper) {
-                        val now = System.currentTimeMillis()
-                        when {
-                            locked -> { locked = false; tapped = false }
-                            now - lastShift < DOUBLE_TAP_MS -> locked = true
-                            else -> tapped = !upper
-                        }
-                        lastShift = now
+    Column(Modifier.padding(6.dp)) {
+        KeyRow { "1234567890".forEach { c -> TextKey(c.toString()) { type(c.toString()) } } }
+        KeyRow { keys(rows[0], 1f) }
+        KeyRow {
+            Spacer(Modifier.weight(0.5f))
+            keys(rows[1], 1f)
+            Spacer(Modifier.weight(0.5f))
+        }
+        KeyRow {
+            if (!symbols) {
+                IconKey(Icons.Default.KeyboardCapslock, if (locked) "Capitals locked" else "Shift", weight = 1.5f, selected = upper) {
+                    val now = System.currentTimeMillis()
+                    when {
+                        locked -> { locked = false; tapped = false }
+                        now - lastShift < DOUBLE_TAP_MS -> locked = true
+                        else -> tapped = !upper
                     }
-                }
-                // With no Shift on the symbols page, its keys share that room
-                keys(rows[2], if (symbols) 8.5f / rows[2].length else 1f)
-                IconKey(Icons.AutoMirrored.Filled.Backspace, "Backspace", weight = 1.5f, repeats = true) {
-                    typing.type(::deleteBack)
-                    tapped = null
+                    lastShift = now
                 }
             }
-            KeyRow {
-                TextKey(if (symbols) "ABC" else "?123", weight = 1.5f) { symbols = !symbols }
-                IconKey(Icons.Default.Language, "Change to the system keyboard") { typing.changeToSystem() }
-                TextKey(",") { type(",") }
-                TextKey("space", weight = 3f) {
-                    type(" ")
-                    symbols = false  // back to the letters for the next word
-                }
-                TextKey("'") { type("'") }
-                TextKey(".") { type(".") }
-                IconKey(Icons.AutoMirrored.Filled.KeyboardReturn, "Enter", weight = 1.5f) { typing.enter() }
+            // With no Shift on the symbols page, its keys share that room
+            keys(rows[2], if (symbols) 8.5f / rows[2].length else 1f)
+            IconKey(Icons.AutoMirrored.Filled.Backspace, "Backspace", weight = 1.5f, repeats = true) {
+                typing.type(::deleteBack)
+                tapped = null
             }
+        }
+        KeyRow {
+            TextKey(if (symbols) "ABC" else "?123", weight = 1.5f) { symbols = !symbols }
+            IconKey(Icons.Default.Language, "Change to the system keyboard") { typing.changeToSystem() }
+            TextKey(",") { type(",") }
+            TextKey("space", weight = 3f) {
+                type(" ")
+                symbols = false  // back to the letters for the next word
+            }
+            TextKey("'") { type("'") }
+            TextKey(".") { type(".") }
+            IconKey(Icons.AutoMirrored.Filled.KeyboardReturn, "Enter", weight = 1.5f) { typing.enter() }
         }
     }
 }
@@ -560,13 +662,11 @@ private fun RowScope.Key(
     val press by rememberUpdatedState(onPress)
     var held by remember { mutableStateOf(false) }
     val dark = selected != held
-    // Taller keys where the screen has the room (portrait)
-    val height = if (LocalConfiguration.current.screenHeightDp >= 900) 56.dp else 46.dp
     val shape = RoundedCornerShape(6.dp)
     Box(
         Modifier
             .weight(weight)
-            .height(height)
+            .height(keyHeight())
             .semantics(mergeDescendants = true) {
                 role = Role.Button
                 onClick { press(); true }

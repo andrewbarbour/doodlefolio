@@ -544,7 +544,8 @@ private fun SpeakableField(state: MutableState<TextFieldValue>, hint: String, mi
             colors = fieldColors()
         )
         if (typing != null) KeyboardToggle(typing)
-        Box(Modifier.size(EInkTheme.Global.touchTarget).noRippleClickable { listening = true }, contentAlignment = Alignment.Center) {
+        // The panel has its own microphone
+        if (typing == null || CardTyping.useSystem) Box(Modifier.size(EInkTheme.Global.touchTarget).noRippleClickable { listening = true }, contentAlignment = Alignment.Center) {
             Icon(Icons.Default.Mic, contentDescription = "Speak", tint = EInkTheme.Colors.primary, modifier = Modifier.size(28.dp))
         }
     }

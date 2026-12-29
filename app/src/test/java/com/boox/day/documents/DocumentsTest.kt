@@ -162,6 +162,45 @@ class DocumentsTest {
         assertEquals(setOf(away.id, note.id) + added.strokes.map { it.id }, marks.changed(removed, added).let { m -> (m.strokes.map { it.id } + m.notes.map { it.id }).toSet() })
     }
 
+    private fun lineOf(l: Float, r: Float, t: Float) = listOf(l, t, r, t, r, t + 30f, l, t + 30f)
+
+    @Test
+    fun `text gone over again is highlighted already, also by two highlights together`() {
+        val two = listOf(ReviewStore.highlight("a", listOf(lineOf(100f, 295f, 100f)), 1), ReviewStore.highlight("b", listOf(lineOf(305f, 500f, 100f)), 1))
+        assertTrue(TextHighlights.covers(two, listOf(lineOf(100f, 500f, 100f))))
+        assertTrue(TextHighlights.covers(two, listOf(lineOf(150f, 200f, 102f))))
+        assertFalse(TextHighlights.covers(two, listOf(lineOf(400f, 700f, 100f)))) // it goes on: more to highlight
+        assertFalse(TextHighlights.covers(two, listOf(lineOf(100f, 500f, 135f)))) // the next line
+        assertFalse(TextHighlights.covers(emptyList(), listOf(lineOf(100f, 500f, 100f))))
+    }
+
+    @Test
+    fun `only the words gone over lose their highlight`() {
+        val lines = listOf(lineOf(100f, 900f, 100f), lineOf(100f, 900f, 140f), lineOf(100f, 400f, 180f))
+        assertEquals(emptyList<Any>(), TextHighlights.remaining(lines, lines))
+        assertNull(TextHighlights.remaining(lines, listOf(lineOf(100f, 900f, 300f))))
+        // From the middle of a line: what is before it, and what is after it
+        assertEquals(
+            listOf(listOf(lines[0], lineOf(100f, 300f, 140f)), listOf(lineOf(500f, 900f, 140f), lines[2])),
+            TextHighlights.remaining(lines, listOf(lineOf(300f, 500f, 140f)))
+        )
+        // From one line into the next
+        assertEquals(
+            listOf(listOf(lineOf(100f, 600f, 100f)), listOf(lineOf(300f, 900f, 140f), lines[2])),
+            TextHighlights.remaining(lines, listOf(lineOf(600f, 900f, 100f), lineOf(100f, 300f, 140f)))
+        )
+    }
+
+    @Test
+    fun `a highlight on text turned on its side is cut along the text`() {
+        val upwards = listOf(100f, 500f, 100f, 100f, 130f, 100f, 130f, 500f)
+        val cut = listOf(100f, 300f, 100f, 200f, 130f, 200f, 130f, 300f)
+        assertEquals(
+            listOf(listOf(listOf(100f, 500f, 100f, 300f, 130f, 300f, 130f, 500f)), listOf(listOf(100f, 200f, 100f, 100f, 130f, 100f, 130f, 200f))),
+            TextHighlights.remaining(listOf(upwards), listOf(cut))
+        )
+    }
+
     @Test
     fun `the lasso takes what is mostly inside, but not text highlights`() {
         val inside = line(100f, 200f, 100f)

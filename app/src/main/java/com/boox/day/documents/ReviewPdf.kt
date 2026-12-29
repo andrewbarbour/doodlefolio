@@ -92,6 +92,34 @@ class ReviewPdf private constructor(private val document: Document, val pageCoun
         if (quads.isEmpty()) null else Selected(words.copy(from, to).orEmpty().replace(Regex("\\s+"), " ").trim(), quads)
     }
 
+    /** The printed text inside [quads] (lines, or parts of them), each drawn in to its first and last letter; null where there is none. */
+    suspend fun within(i: Int, quads: List<List<Float>>): Selected? = withContext(thread) {
+        if (closed) return@withContext null
+        val p = page(i)
+        val b = p.bounds
+        val k = (b.x1 - b.x0) / ReviewStore.PAGE_WIDTH
+        val words = text ?: p.toStructuredText().also { text = it }
+        val letters = words.blocks.orEmpty().flatMap { block -> block.lines.orEmpty().flatMap { it.chars.orEmpty().toList() } }
+        val lines = quads.mapNotNull { q ->
+            val dx = q[2] - q[0]; val dy = q[3] - q[1]
+            val ex = q[6] - q[0]; val ey = q[7] - q[1]
+            val across = dx * dx + dy * dy
+            val down = ex * ex + ey * ey
+            // Where a point is in the line, from 0 to 1 each way
+            fun along(x: Float, y: Float) = (((x - b.x0) / k - q[0]) * dx + ((y - b.y0) / k - q[1]) * dy) / across
+            fun below(x: Float, y: Float) = (((x - b.x0) / k - q[0]) * ex + ((y - b.y0) / k - q[1]) * ey) / down
+            val inside = letters.filter { c ->
+                val x = (c.quad.ul_x + c.quad.lr_x) / 2; val y = (c.quad.ul_y + c.quad.lr_y) / 2
+                along(x, y) in 0f..1f && below(x, y) in 0f..1f
+            }.dropWhile { Character.isWhitespace(it.c) }.dropLastWhile { Character.isWhitespace(it.c) }
+            if (inside.isEmpty()) return@mapNotNull null
+            val from = inside.minOf { minOf(along(it.quad.ul_x, it.quad.ul_y), along(it.quad.ur_x, it.quad.ur_y)) }.coerceIn(0f, 1f)
+            val to = inside.maxOf { maxOf(along(it.quad.ul_x, it.quad.ul_y), along(it.quad.ur_x, it.quad.ur_y)) }.coerceIn(0f, 1f)
+            inside.joinToString("") { String(Character.toChars(it.c)) } to TextHighlights.part(q, from, to)
+        }
+        if (lines.isEmpty()) null else Selected(lines.joinToString(" ") { it.first }.replace(Regex("\\s+"), " ").trim(), lines.map { it.second })
+    }
+
     suspend fun close() = withContext(thread) {
         if (!closed) {
             closed = true

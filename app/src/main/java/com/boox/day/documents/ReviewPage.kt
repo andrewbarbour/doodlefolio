@@ -254,12 +254,27 @@ internal class ReviewSession(
             before?.join()
             val found = pdf.select(onPage, ax, ay, bx, by)
             if (onPage != page) return@launch
-            view?.previewColor = color
+            val highlights = marks.notes.filter { it.sourceType == ReviewStore.TEXT_HIGHLIGHT }
+            val again = found != null && TextHighlights.covers(highlights, found.quads)
+            view?.previewColor = if (again) REMOVING else color
             view?.textPreview = if (done) emptyList() else found?.quads.orEmpty()
             if (!done) return@launch
             if (found == null) message = "There's no printed text there. On a scanned page, use the highlighter."
+            else if (again) unhighlight(onPage, highlights, found.quads)
             else change(added = Marks(notes = listOf(ReviewStore.highlight(found.text, found.quads, color))))
         }
+    }
+
+    /** Takes the highlight off the text at [selected]; the rest of each highlight it is in stays, in its colour. */
+    private suspend fun unhighlight(onPage: Int, highlights: List<TextAnnotation>, selected: List<List<Float>>) {
+        val removed = ArrayList<TextAnnotation>()
+        val left = ArrayList<TextAnnotation>()
+        for (note in highlights) {
+            val runs = TextHighlights.remaining(ReviewStore.quadsOf(note), selected) ?: continue
+            removed += note
+            for (run in runs) pdf.within(onPage, run)?.let { left += ReviewStore.highlight(it.text, it.quads, note.backgroundColor) }
+        }
+        if (onPage == page && marks.notes.containsAll(removed)) change(Marks(notes = removed), Marks(notes = left))
     }
 
     override fun onCommentAt(x: Float, y: Float) { card = Card.NewComment(x, y) }
@@ -374,6 +389,9 @@ internal fun ReviewPage(open: DocumentsUi.Open) {
 
     session?.let { Cards(it) }
 }
+
+/** What the pen goes over in this colour loses its highlight. */
+private const val REMOVING = 0xFF9E9E9E.toInt()
 
 private val SHARE_WIDTH = 80.dp
 

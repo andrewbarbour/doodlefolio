@@ -323,6 +323,11 @@ fun drawStroke(
         this.strokeWidth = stroke.size
     }
 
+    if (stroke.pen == Pen.FOUNTAIN_NIB) {
+        drawNibStroke(canvas, stroke, offset, paint.color)
+        return
+    }
+
     // Phase 4 (Oct 2026): no copy of every point when there is nothing to shift (the usual case on
     // a page redraw; notable ecb263cc17)
     val points = strokeToTouchPoints(if (offset == Offset.Zero) stroke else offsetStroke(stroke, offset))
@@ -393,7 +398,7 @@ fun drawStroke(
                     drawFountainPenStroke(canvas, paint, stroke.size, points, maxPressure)
             }
 
-
+            Pen.FOUNTAIN_NIB -> Unit  // drawn above
         }
     } catch (e: Exception) {
         penStrokesLog.e("pageDrawing.kt: Drawing strokes failed: ${e.message}")

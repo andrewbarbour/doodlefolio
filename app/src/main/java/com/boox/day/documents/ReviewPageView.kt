@@ -36,6 +36,8 @@ import com.boox.day.editor.state.constrain
 import com.boox.day.editor.state.isTwoFingerPan
 import com.boox.day.editor.state.panAxis
 import com.boox.day.editor.state.panStartPx
+import com.boox.day.editor.tools.NibUse
+import com.boox.day.editor.tools.writtenWith
 import com.boox.day.editor.utils.Pen
 import com.boox.day.editor.utils.PreciseEraser
 import java.util.Date
@@ -51,7 +53,7 @@ enum class ReviewTool(val label: String) {
 }
 
 /** A tool's colour and its width in page units. */
-data class MarkStyle(val color: Int, val width: Float)
+data class MarkStyle(val color: Int, val width: Float, val nib: NibUse? = null)
 
 /**
  * One PDF page to write on (Dec 2026). The pen uses the tool in hand. Fingers follow the Memos page's
@@ -421,7 +423,7 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
         }
 
         fun stroke(): Stroke? = built ?: if (points.isEmpty()) null else strokeOf(
-            points.toList(), inkPen, style
+            points.toList(), inkPen, style, scale
         ).also { built = it }
     }
 
@@ -756,12 +758,12 @@ class ReviewPageView(context: Context, private val events: Events) : View(contex
         internal fun isTap(points: List<StrokePoint>, slop: Float): Boolean =
             points.all { hypot(it.x - points[0].x, it.y - points[0].y) < slop }
 
-        internal fun strokeOf(points: List<StrokePoint>, pen: Pen, style: MarkStyle) = Stroke(
+        internal fun strokeOf(points: List<StrokePoint>, pen: Pen, style: MarkStyle, zoom: Float = 1f) = Stroke(
             size = style.width, pen = pen, color = style.color, maxPressure = MAX_PRESSURE.toInt(),
             left = points.minOf { it.x } - style.width, right = points.maxOf { it.x } + style.width,
             top = points.minOf { it.y } - style.width, bottom = points.maxOf { it.y } + style.width,
             points = points, pageId = ""
-        )
+        ).writtenWith(style.nib, zoom)
 
         /**
          * What an eraser drawn along [points] removes, and what is left in its place. It cuts pen and

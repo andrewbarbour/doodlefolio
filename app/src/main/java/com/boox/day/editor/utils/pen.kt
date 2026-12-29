@@ -15,7 +15,13 @@ enum class Pen(val penName: String) {
     MARKER("MARKER"),
     FOUNTAIN("FOUNTAIN"),
     /** Like the Marker, but overlapping strokes keep one shade (Dec 2026): see drawHighlighterStroke. */
-    HIGHLIGHTER("HIGHLIGHTER");
+    HIGHLIGHTER("HIGHLIGHTER"),
+    /**
+     * A line written with the Fountain pen's nib (Dec 2026): its points hold the ink's width instead of
+     * the pressure (editor/tools/FountainNib.kt). Only saved strokes have it; the tool is [FOUNTAIN],
+     * and strokes saved as FOUNTAIN keep the look they had.
+     */
+    FOUNTAIN_NIB("FOUNTAIN_NIB");
 
     companion object {
         fun fromString(name: String?): Pen {
@@ -33,7 +39,7 @@ fun penToStroke(pen: Pen): Int {
         Pen.PENCIL -> StrokeStyle.CHARCOAL
         Pen.BRUSH -> StrokeStyle.NEO_BRUSH
         Pen.MARKER -> StrokeStyle.MARKER
-        Pen.FOUNTAIN -> StrokeStyle.FOUNTAIN
+        Pen.FOUNTAIN, Pen.FOUNTAIN_NIB -> StrokeStyle.FOUNTAIN
         Pen.HIGHLIGHTER -> StrokeStyle.MARKER
     }
 }
@@ -45,7 +51,8 @@ fun penToStroke(pen: Pen): Int {
  * com.boox.day.editor.tools.strokeColor). [paletteId]: the colour palette the tool shows; blank in
  * settings saved before Dec 2026, filled in by ToolDefaults.withDefaults. [colorWidths]: the width
  * last used with each colour, by "#RRGGBB" (colour picker redesign stage 9): choosing a colour
- * brings its width back (com.boox.day.editor.tools.withColor). The new fields have defaults, so
+ * brings its width back (com.boox.day.editor.tools.withColor). [nib] (a FountainNib's name) and
+ * [variation] (0 to 1, how much the line varies) are the Fountain pen's. The new fields have defaults, so
  * settings saved by earlier versions still load.
  */
 @Serializable
@@ -55,7 +62,9 @@ data class PenSetting(
     var color: Int,
     var opacity: Float = 1f,
     var paletteId: String = "",
-    var colorWidths: Map<String, Float> = emptyMap()
+    var colorWidths: Map<String, Float> = emptyMap(),
+    var nib: String = "MEDIUM",
+    var variation: Float = 0.5f
 )
 
 typealias NamedSettings = Map<String, PenSetting>

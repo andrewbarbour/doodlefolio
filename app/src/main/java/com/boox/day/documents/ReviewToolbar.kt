@@ -33,12 +33,14 @@ import com.boox.day.editor.tools.DrawingTools
 import com.boox.day.editor.tools.InkColors
 import com.boox.day.editor.tools.PaletteEdits
 import com.boox.day.editor.tools.ToolPalettes
+import com.boox.day.editor.tools.nibFor
 import com.boox.day.editor.tools.strokeColor
 import com.boox.day.editor.tools.withColor
 import com.boox.day.editor.tools.withWidth
 import com.boox.day.editor.ui.toolbar.ColorPickerPopup
 import com.boox.day.editor.ui.toolbar.ColorSwatchButton
 import com.boox.day.editor.ui.toolbar.DrawingToolsButton
+import com.boox.day.editor.ui.toolbar.LineControl
 import com.boox.day.editor.ui.toolbar.PANEL_WIDTH
 import com.boox.day.editor.ui.toolbar.PaletteEditActions
 import com.boox.day.editor.ui.toolbar.ToolbarButton
@@ -143,13 +145,15 @@ private fun Colours(session: ReviewSession) {
     fun width(controlWidth: Dp): (@Composable () -> Unit)? = if (!hasWidth) null else ({
         WidthControl(
             pen = pen, color = setting.strokeColor(), width = setting.strokeSize,
-            onWidth = { session.choose(pen, session.settingOf(pen).withWidth(it)) }, controlWidth = controlWidth
+            onWidth = { session.choose(pen, session.settingOf(pen).withWidth(it)) }, controlWidth = controlWidth,
+            nib = setting.nibFor(pen)
         )
     })
     Box {
         ColorSwatchButton(
             currentColor = setting.color, onPick = pick, onMoreColors = { picking = true }, onOpenChange = {},
-            colors = palette.colors, widthControl = width(WIDTH_CONTROL_WIDTH)
+            colors = palette.colors,
+            widthControl = if (!hasWidth) null else ({ LineControl(pen, setting, WIDTH_CONTROL_WIDTH) { session.choose(pen, it) } })
         )
         if (picking) ColorPickerPopup(
             currentColor = setting.color,

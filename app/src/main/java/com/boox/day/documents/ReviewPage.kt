@@ -73,6 +73,7 @@ import com.boox.day.data.datastore.GlobalAppSettings
 import com.boox.day.data.db.TaskRepository
 import com.boox.day.data.db.TextAnnotation
 import com.boox.day.diagnostics.Log
+import com.boox.day.editor.tools.nibFor
 import com.boox.day.editor.tools.strokeColor
 import com.boox.day.editor.ui.CardTyping
 import com.boox.day.editor.ui.KeyboardToggle
@@ -158,7 +159,7 @@ internal class ReviewSession(
 
     /** The pen whose colour the toolbar shows: the Highlighter's also marks printed text. */
     val inkPen: Pen get() = if (tool == ReviewTool.TEXT) Pen.HIGHLIGHTER else pen
-    val style: MarkStyle get() = settingOf(pen).let { MarkStyle(it.strokeColor(), it.strokeSize) }
+    val style: MarkStyle get() = settingOf(pen).let { MarkStyle(it.strokeColor(), it.strokeSize, it.nibFor(pen)) }
 
     fun settingOf(pen: Pen): PenSetting = penSettings.getValue(pen.penName)
 

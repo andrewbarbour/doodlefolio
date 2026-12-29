@@ -6,6 +6,8 @@ import com.boox.day.data.db.Stroke
 import com.boox.day.data.db.StrokePoint
 import com.boox.day.editor.PageView
 import com.boox.day.editor.pressure
+import com.boox.day.editor.tools.NibUse
+import com.boox.day.editor.tools.writtenWith
 import com.boox.day.diagnostics.Log
 
 
@@ -16,7 +18,9 @@ fun handleDraw(
     strokeSize: Float,
     color: Int,
     pen: Pen,
-    touchPoints: List<StrokePoint>
+    touchPoints: List<StrokePoint>,
+    nib: NibUse? = null,  // the Fountain pen's
+    zoom: Float = 1f
 ) {
     try {
         val boundingBox = calculateBoundingBox(touchPoints) { Pair(it.x, it.y) }
@@ -35,7 +39,7 @@ fun handleDraw(
             points = touchPoints,
             color = color,
             maxPressure = pressure.toInt().coerceAtLeast(1)
-        )
+        ).writtenWith(nib, zoom)
         page.addStrokes(listOf(stroke))
         // this is causing lagging and crushing, neo pens are not good
         page.drawAreaPageCoordinates(strokeBounds(stroke).toRect())

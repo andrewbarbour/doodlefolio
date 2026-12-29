@@ -135,6 +135,10 @@ class XoppFile(
             if (stroke.pen == Pen.FOUNTAIN || stroke.pen == Pen.BRUSH || stroke.pen == Pen.PENCIL) widthValues += stroke.points.map {
                 it.pressure?.div(stroke.maxPressure * PRESSURE_FACTOR) ?: 1f
             }
+            // The nib's width at each point is saved with it
+            if (stroke.pen == Pen.FOUNTAIN_NIB) widthValues += stroke.points.map {
+                stroke.size * scaleFactor * (it.pressure ?: 0f) / stroke.maxPressure
+            }
             val widthString = widthValues.joinToString(" ")
 
             strokeElement.setAttribute("width", widthString)

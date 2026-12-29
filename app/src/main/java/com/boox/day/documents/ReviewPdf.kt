@@ -236,6 +236,8 @@ class ReviewPdf private constructor(private val document: Document, val pageCoun
         internal fun inkWidth(stroke: Stroke): Float = when (stroke.pen) {
             Pen.BRUSH -> drawnWidth(stroke) ?: pressedWidth(stroke)
             Pen.FOUNTAIN, Pen.PENCIL -> pressedWidth(stroke)
+            Pen.FOUNTAIN_NIB -> stroke.size *
+                (stroke.points.map { it.pressure ?: 0f }.average() / stroke.maxPressure.coerceAtLeast(1)).toFloat()
             else -> stroke.size
         }
 

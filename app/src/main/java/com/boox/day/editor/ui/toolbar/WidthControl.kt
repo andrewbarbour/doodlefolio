@@ -40,6 +40,7 @@ import com.boox.day.data.db.Stroke
 import com.boox.day.data.db.StrokePoint
 import com.boox.day.editor.drawing.drawStroke
 import com.boox.day.editor.tools.ColorWidths
+import com.boox.day.editor.tools.NibUse
 import com.boox.day.editor.utils.Pen
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -59,6 +60,7 @@ fun WidthControl(
     onWidth: (Float) -> Unit,
     modifier: Modifier = Modifier,
     controlWidth: Dp = WIDTH_CONTROL_WIDTH,
+    nib: NibUse? = null,
 ) {
     val range = ColorWidths.range(pen)
     // The width shown while the slider moves; saved when it is let go
@@ -109,7 +111,7 @@ fun WidthControl(
             }
             Text("${shown.roundToInt()}", fontSize = 13.sp, color = LABEL, modifier = Modifier.width(26.dp))
         }
-        StrokePreview(pen, color, shown, Modifier.fillMaxWidth().height(PREVIEW_HEIGHT))
+        StrokePreview(pen, color, shown, Modifier.fillMaxWidth().height(PREVIEW_HEIGHT), nib)
     }
 }
 
@@ -119,7 +121,7 @@ fun WidthControl(
  * the page; a width taller than the box is cut off at its edges.
  */
 @Composable
-internal fun StrokePreview(pen: Pen, color: Int, width: Float, modifier: Modifier = Modifier) {
+internal fun StrokePreview(pen: Pen, color: Int, width: Float, modifier: Modifier = Modifier, nib: NibUse? = null) {
     val shape = RoundedCornerShape(8.dp)
     Canvas(
         modifier
@@ -139,7 +141,7 @@ internal fun StrokePreview(pen: Pen, color: Int, width: Float, modifier: Modifie
                 pressure = 2600f + 1200f * sin(t * Math.PI).toFloat()
             )
         }
-        val stroke = Stroke(
+        val stroke = if (nib != null) nibSample(size.width, size.height, width, color, nib, loops = 7) else Stroke(
             size = width, pen = pen, color = color, maxPressure = 4096,
             top = 0f, bottom = size.height, left = 0f, right = size.width,
             points = points, pageId = "preview"

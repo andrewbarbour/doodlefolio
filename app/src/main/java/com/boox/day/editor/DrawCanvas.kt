@@ -87,6 +87,7 @@ import com.boox.day.editor.utils.onSurfaceDestroy
 import com.boox.day.editor.utils.onSurfaceInit
 import com.boox.day.editor.utils.partialRefreshRegionOnce
 import com.boox.day.editor.utils.penToStroke
+import com.boox.day.editor.tools.nibFor
 import com.boox.day.editor.tools.strokeColor
 import com.boox.day.editor.utils.pointsToPath
 import com.boox.day.editor.utils.prepareForPartialUpdate
@@ -917,7 +918,9 @@ class DrawCanvas(
                                 currentPenSettings.strokeSize,
                                 currentPenSettings.strokeColor(),
                                 currentPen,
-                                linePoints
+                                linePoints,
+                                currentPenSettings.nibFor(currentPen),
+                                pageZoom
                             )
                             drew = true
                         }
@@ -969,7 +972,9 @@ class DrawCanvas(
                                     currentPenSettings.strokeSize,
                                     currentPenSettings.strokeColor(),
                                     currentPen,
-                                    scaledPoints
+                                    scaledPoints,
+                                    currentPenSettings.nibFor(currentPen),
+                                    pageZoom
                                 )
                                 // ╔══════════════════════════════════════════════════════════════════════════╗
                                 // ║  FLICK BUG FIX (Dec 2025), TIMING CHANGED (Oct 2026) - read before edit  ║
@@ -1205,7 +1210,7 @@ class DrawCanvas(
                     if (state.eraser == Eraser.PEN) ERASER_WIDTH else 3f
                 } else settings.strokeSize
                 live.begin(point!!, kind, state.pen, size, settings.strokeColor(),
-                    pressure.toInt().coerceAtLeast(1), page.scroll, zoom)
+                    pressure.toInt().coerceAtLeast(1), page.scroll, zoom, settings.nibFor(state.pen))
             }
             MotionEvent.ACTION_MOVE -> live.extend(point!!)
             MotionEvent.ACTION_UP -> live.finish()

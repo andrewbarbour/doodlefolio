@@ -94,7 +94,7 @@ fun ToolSettingsIndicator(
 private fun getPenDisplayName(pen: Pen): String {
     return when (pen) {
         Pen.BALLPEN, Pen.REDBALLPEN, Pen.GREENBALLPEN, Pen.BLUEBALLPEN -> "Pen"
-        Pen.FOUNTAIN -> "Fnt."
+        Pen.FOUNTAIN, Pen.FOUNTAIN_NIB -> "Fnt."
         Pen.MARKER -> "Mark."
         Pen.HIGHLIGHTER -> "High."
         Pen.PENCIL -> "Penc."

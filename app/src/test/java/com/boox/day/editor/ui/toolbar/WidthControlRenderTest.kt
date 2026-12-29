@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.boox.day.editor.tools.BuiltInPalettes
 import com.boox.day.editor.tools.InkColors
 import com.boox.day.editor.utils.Pen
+import com.boox.day.editor.utils.PenSetting
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -57,6 +58,22 @@ class WidthControlRenderTest {
             assertEquals(WIDTH_CONTROL_WIDTH.value, bounds.width)
             assertEquals(108f, bounds.height)  // the 44 dp slider and the 64 dp preview
         }
+    }
+
+    @Test
+    fun theFountainPenHasItsNibsVariationAndOpacityAsWell() {
+        for (nib in listOf("MEDIUM", "STUB")) {
+            val setting = PenSetting(6f, InkColors.BLUE.argb, nib = nib)
+            val bounds = render("fountain-${nib.lowercase()}") { modifier ->
+                Box(modifier) { LineControl(Pen.FOUNTAIN, setting, WIDTH_CONTROL_WIDTH) {} }
+            }
+            assertEquals(WIDTH_CONTROL_WIDTH.value, bounds.width)
+            assertEquals(256f, bounds.height)  // 56 nibs, 108 width, 2 x 40 sliders, 3 gaps of 4
+        }
+        val ball = render("ballpoint-line") { modifier ->
+            Box(modifier) { LineControl(Pen.BALLPEN, PenSetting(6f, InkColors.BLUE.argb), WIDTH_CONTROL_WIDTH) {} }
+        }
+        assertEquals("other pens keep the width alone", 108f, ball.height)
     }
 
     @Test

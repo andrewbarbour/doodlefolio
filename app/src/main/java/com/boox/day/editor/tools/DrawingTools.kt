@@ -32,6 +32,6 @@ object DrawingTools {
         Pen.MARKER -> MARKER
         Pen.BRUSH -> BRUSH
         Pen.HIGHLIGHTER -> HIGHLIGHTER
-        Pen.FOUNTAIN -> FOUNTAIN_PEN
+        Pen.FOUNTAIN, Pen.FOUNTAIN_NIB -> FOUNTAIN_PEN
     }
 }

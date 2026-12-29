@@ -145,6 +145,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.boox.day.ui.showHint
+import com.boox.day.editor.tools.nibFor
 import com.boox.day.editor.tools.strokeColor
 import com.boox.day.editor.tools.withColor
 import com.boox.day.editor.tools.withWidth
@@ -233,7 +234,7 @@ fun presentlyUsedToolIcon(mode: Mode, pen: Pen): Int {
                 Pen.REDBALLPEN -> R.drawable.ballpenred
                 Pen.BLUEBALLPEN -> R.drawable.ballpenblue
                 Pen.GREENBALLPEN -> R.drawable.ballpengreen
-                Pen.FOUNTAIN -> R.drawable.fountain
+                Pen.FOUNTAIN, Pen.FOUNTAIN_NIB -> R.drawable.fountain
                 Pen.BRUSH -> R.drawable.brush
                 Pen.MARKER -> R.drawable.marker
                 Pen.HIGHLIGHTER -> R.drawable.stylus_highlighter_flat_40px
@@ -1284,8 +1285,13 @@ fun SharedToolbar(
                                 width = setting.strokeSize,
                                 onWidth = { width -> onChangeStrokeSetting(pen.penName, setting.withWidth(width)) },
                                 controlWidth = w,
+                                nib = setting.nibFor(pen),
                             )
                         }
+                    }
+                    // Under the quick colours: the width, and the Fountain pen's nib and ink
+                    val lineControl: @Composable () -> Unit = {
+                        LineControl(pen, setting, WIDTH_CONTROL_WIDTH) { onChangeStrokeSetting(pen.penName, it) }
                     }
                     val openPicker: () -> Unit = {
                         activeState.isDrawing = false
@@ -1304,7 +1310,7 @@ fun SharedToolbar(
                                 onPick = pickColor,
                                 onMoreColors = openPicker,
                                 colors = palette.colors,
-                                widthControl = widthControl(WIDTH_CONTROL_WIDTH),
+                                widthControl = lineControl,
                                 onOpenChange = { activeState.isDrawing = !it },
                             )
                         } else {
@@ -1314,7 +1320,7 @@ fun SharedToolbar(
                                 onMoreColors = openPicker,
                                 onOpenChange = { activeState.isDrawing = !it },
                                 colors = palette.colors,
-                                widthControl = widthControl(WIDTH_CONTROL_WIDTH),
+                                widthControl = lineControl,
                             )
                         }
                         if (isPickerOpen) {

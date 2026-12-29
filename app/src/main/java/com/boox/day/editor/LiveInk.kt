@@ -12,8 +12,11 @@ import androidx.compose.ui.geometry.Offset
 import com.boox.day.data.db.Stroke
 import com.boox.day.data.db.StrokePoint
 import com.boox.day.editor.drawing.drawStroke
+import com.boox.day.editor.tools.NibUse
+import com.boox.day.editor.tools.writtenWith
 import com.boox.day.editor.utils.Pen
 import com.boox.day.editor.utils.toStrokePoint
+import com.boox.day.editor.utils.transformToLine
 import com.onyx.android.sdk.data.note.TouchPoint
 
 /**
@@ -31,7 +34,7 @@ internal class LiveInk(private val host: View, private val pendingPenLists: () -
 
     private class Trace(
         val kind: Kind, val pen: Pen, val size: Float, val color: Int, val maxPressure: Int,
-        val scroll: Offset, val zoom: Float,
+        val scroll: Offset, val zoom: Float, val nib: NibUse?, val began: Long,
     ) {
         /** Page coordinates, exactly as copyInput converts them for the saved stroke. */
         val points = ArrayList<StrokePoint>()
@@ -59,10 +62,10 @@ internal class LiveInk(private val host: View, private val pendingPenLists: () -
 
     fun begin(
         point: TouchPoint, kind: Kind, pen: Pen, size: Float, color: Int, maxPressure: Int,
-        scroll: Offset, zoom: Float,
+        scroll: Offset, zoom: Float, nib: NibUse? = null,
     ) {
         setBounds(0, 0, host.width, host.height)
-        current = Trace(kind, pen, size, color, maxPressure, scroll, zoom).also { add(it, point) }
+        current = Trace(kind, pen, size, color, maxPressure, scroll, zoom, nib, point.timestamp).also { add(it, point) }
         host.invalidate()
     }
 
@@ -94,6 +97,7 @@ internal class LiveInk(private val host: View, private val pendingPenLists: () -
 
     private fun add(trace: Trace, point: TouchPoint) {
         val p = point.toStrokePoint(trace.scroll, trace.zoom)
+            .copy(dt = (point.timestamp - trace.began).coerceIn(0L, 65_535L).toInt().toUShort())
         val last = trace.points.lastOrNull()
         if (last != null && last.x == p.x && last.y == p.y) return
         trace.points += p
@@ -151,11 +155,16 @@ internal class LiveInk(private val host: View, private val pendingPenLists: () -
     private fun strokeOf(trace: Trace): Stroke? {
         val points = trace.points
         if (points.isEmpty()) return null
-        val shown = if (trace.kind == Kind.LINE && points.size > 2) listOf(points.first(), points.last()) else points
+        val shown = when {
+            trace.kind != Kind.LINE || points.size < 2 -> points
+            // The nib's width goes by the points, so they are the saved line's
+            trace.nib != null -> transformToLine(points.first(), points.last())
+            else -> listOf(points.first(), points.last())
+        }
         return Stroke(
             size = trace.size, pen = trace.pen, color = trace.color, maxPressure = trace.maxPressure,
             top = 0f, bottom = 0f, left = 0f, right = 0f, points = shown, pageId = "",
-        )
+        ).writtenWith(trace.nib, trace.zoom)
     }
 
     override fun setAlpha(alpha: Int) = Unit

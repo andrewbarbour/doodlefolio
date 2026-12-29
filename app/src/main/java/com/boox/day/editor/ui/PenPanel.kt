@@ -202,7 +202,7 @@ internal class PenWriting(private val typing: CardTyping) {
     private suspend fun read(): String {
         val field = into?.read?.invoke()
         val before = field?.let { it.text.take(it.selection.min) }.orEmpty()
-        return CardTyping.readPen(lines.map { it.points.toList() }, width, height, before)
+        return CardTyping.readPen(lines.map { it.points.toList() }, width, height * LINE_SPACING, before)
     }
 
     private fun insert() {
@@ -377,6 +377,11 @@ private fun ColumnScope.PadKey(says: String, icon: ImageVector?, repeats: Boolea
     }
 }
 
+// The lines to write on, in parts of the area's height
+private const val WRITING_LINES = 3
+private const val LOWEST_LINE = 0.85f
+private const val LINE_SPACING = 0.3f
+
 /** Only the pen writes: a hand resting here leaves no marks. */
 @Composable
 private fun PenArea(pen: PenWriting) {
@@ -416,11 +421,13 @@ private fun PenArea(pen: PenWriting) {
                 }
             }
     ) {
-        val base = size.height * 0.7f
-        drawLine(
-            EInkTheme.Colors.gray, Offset(16.dp.toPx(), base), Offset(size.width - 16.dp.toPx(), base), 1.dp.toPx(),
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx()))
-        )
+        for (line in 0 until WRITING_LINES) {
+            val y = size.height * (LOWEST_LINE - line * LINE_SPACING)
+            drawLine(
+                EInkTheme.Colors.gray, Offset(16.dp.toPx(), y), Offset(size.width - 16.dp.toPx(), y), 1.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx()))
+            )
+        }
         val ink = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         for (path in pen.paths()) drawPath(path, EInkTheme.Colors.primary, style = ink)
     }
